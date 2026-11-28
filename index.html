@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تصميم غرفة التصوير والعمل 3D | Studio Room Redesign</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #080a12;
+      --surface: #111524;
+      --surface-2: #171d32;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-glow: rgba(96, 122, 255, 0.45);
+      --text: #f4f6fc;
+      --muted: #9fa9c8;
+      --blue: #4f7cff;
+      --purple: #8c62ff;
+      --gold: #ffbc58;
+      --green: #3ddc97;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at 20% 0%, rgba(48, 86, 255, 0.18), transparent 46%),
+                  radial-gradient(circle at 85% 18%, rgba(255, 178, 72, 0.11), transparent 40%),
+                  var(--bg);
+      color: var(--text);
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      line-height: 1.65;
+      min-height: 100vh;
+      padding-bottom: 64px;
+    }
+
+    .container {
+      width: min(1140px, 92vw);
+      margin: 0 auto;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 40px 0 28px;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(79, 124, 255, 0.15);
+      border: 1px solid rgba(79, 124, 255, 0.42);
+      color: #c2d1ff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 5px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.75rem, 4.4vw, 2.85rem);
+      font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #ffffff 30%, #99b4ff 75%, #ffd285 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      max-width: 680px;
+      margin: 0 auto 24px;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      color: #fff;
+      box-shadow: 0 8px 26px rgba(79, 124, 255, 0.36);
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border-glow);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 188, 88, 0.12);
+      color: var(--gold);
+      border: 1px solid rgba(255, 188, 88, 0.38);
+    }
+
+    /* Section Headings */
+    section { margin-top: 38px; }
+
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .sec-head h2 {
+      font-size: 1.32rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sec-head span {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    /* Video Grid */
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+    }
+
+    .card video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #05070e;
+      object-fit: cover;
+    }
+
+    .video-placeholder {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #0a0d19;
+    }
+
+    .video-placeholder img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(0.65);
+    }
+
+    .vp-badge {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      padding: 16px;
+      background: radial-gradient(circle, rgba(10, 14, 28, 0.45), rgba(8, 10, 18, 0.82));
+    }
+
+    .vp-pill {
+      background: rgba(79, 124, 255, 0.28);
+      border: 1px solid rgba(110, 150, 255, 0.6);
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    .card-body {
+      padding: 14px 16px 16px;
+    }
+
+    .card-body h3 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .card-body p {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* Stills Gallery */
+    .stills-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+
+    .still-card {
+      cursor: pointer;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .still-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-glow);
+    }
+
+    .still-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+
+    /* Plan Checklist */
+    .plan-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .plan-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .plan-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      font-size: 0.84rem;
+      font-weight: 800;
+      margin-left: 8px;
+    }
+
+    .plan-item h3 {
+      display: flex;
+      align-items: center;
+      font-size: 0.98rem;
+      margin-bottom: 8px;
+    }
+
+    .plan-item p {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    /* Lightbox */
+    #lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 7, 14, 0.92);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      cursor: zoom-out;
+    }
+
+    #lightbox.open { display: flex; }
+
+    #lightbox img {
+      max-width: 96vw;
+      max-height: 90vh;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    footer {
+      margin-top: 48px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Hero -->
+    <header class="hero">
+      <div class="badge">Blender 5.2 Cycles (RTX OptiX) · Three.js Interactive 3D</div>
+      <h1>إعادة تصميم وتنظيم غرفة التصوير والعمل 3D</h1>
+      <p>
+        معاينة واقعية كاملة للغرفة بعد التنظيم — استغلال العمود البارز وراء الشاشة، أفضل مكان للتليفون فوق الشاشة للتصوير،
+        إضاءة الليد الأزرق حول كرسي المرجيحة (عش العصفور)، وتوزيع الإضاءة الدافئة والزرقاء لخلفية سينمائية.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="redesign-3d/">🧊 افتح الموديل التفاعلي 3D (قبل / بعد)</a>
+        <a class="btn btn-secondary" href="scene.html">🚶 جولة داخل الغرفة 3D + Videos View</a>
+        <a class="btn btn-ghost" href="https://drive.google.com/drive/folders/116grAqzvkY3JwSvmJFMq_8OfXit6MiR-" target="_blank" rel="noopener">📂 مجلد Google Drive</a>
+      </div>
+    </header>
+
+    <!-- Cinematic Videos -->
+    <section id="videos">
+      <div class="sec-head">
+        <h2>🎬 فيديوهات التصوير السينمائي (Blender Cycles)</h2>
+        <span>ريندر واقعي بالإضاءة الحقيقية والانعكاسات</span>
+      </div>
+      <div class="video-grid">
+        <article class="card">
+          <video controls playsinline preload="metadata" poster="media/stills/01_hero_overview.png">
+            <source src="media/videos/01_Cinematic_Room_Redesign_Tour.mp4" type="video/mp4" />
+          </video>
+          <div class="card-body">
+            <h3>الفيديو الأول: جولة سينمائية شاملة للغرفة بعد التنظيم</h3>
+            <p>استعراض توزيع الإضاءة الذهبية للأبليك، عش العصفور بالليد الأزرق مع الشجرة البيضاء والستائر، والانتقال السلس للمكتب والعمود ومكان التليفون.</p>
+          </div>
+        </article>
+
+        <article class="card" id="video2-card">
+          <div class="video-placeholder">
+            <img src="media/stills/03_phone_filming_pov.png" alt="زاوية تصوير التليفون الفعلية" />
+            <div class="vp-badge">
+              <span class="vp-pill">⏳ جاري استكمال ريندر الفيديو الثاني...</span>
+              <span style="font-size:0.82rem;color:#d6def7;">سيظهر هنا وعلى Google Drive تلقائياً خلال دقائق</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <h3>الفيديو الثاني: استعراض المكتب + زاوية تصوير التليفون الفعلية</h3>
+            <p>لقطة سريعة (Slider) فوق اللابتوبين والمايك ومكان التليفون فوق الشاشة، ثم الانتقال للقطة كاميرا التليفون الحقيقية بعمق خلفية سينمائي.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Photorealistic Stills -->
+    <section id="stills">
+      <div class="sec-head">
+        <h2>📸 لقطات ريندر واقعية (اضغط للتكبير)</h2>
+        <span>Blender Cycles OptiX · AgX Filmic</span>
+      </div>
+      <div class="stills-grid">
+        <article class="card still-card" data-full="media/stills/01_hero_overview.png">
+          <img src="media/stills/01_hero_overview.png" alt="نظرة عامة للغرفة بعد التنظيم" loading="lazy" />
+          <div class="card-body">
+            <h3>1. النظرة العامة للغرفة بعد التنظيم</h3>
+            <p>عش العصفور بالليد الأزرق في الزاوية اليمين، الشجرة البيضاء، الستارة الزرقاء، والمكتب متسنتر على العمود.</p>
+          </div>
+        </article>
+
+        <article class="card still-card" data-full="media/stills/02_desk_phone_mount.png">
+          <img src="media/stills/02_desk_phone_mount.png" alt="المكتب والعمود ومكان التليفون" loading="lazy" />
+          <div class="card-body">
+            <h3>2. المكتب والعمود وأفضل مكان للتليفون</h3>
+            <p>التليفون فوق الشاشة الـ 27 بوصة، الماك بوك في النص، اللابتوب التاني على ستاند مائل، والكابلات مخفية في التجويف الشمال.</p>
+          </div>
+        </article>
+
+        <article class="card still-card" data-full="media/stills/03_phone_filming_pov.png">
+          <img src="media/stills/03_phone_filming_pov.png" alt="لقطة تصوير الموبايل الفعلية" loading="lazy" />
+          <div class="card-body">
+            <h3>3. لقطة التصوير الفعلية من كاميرا التليفون</h3>
+            <p>الخلفية الحقيقية اللي هتظهر في فيديوهاتك: عش العصفور بالليد الأزرق + الركنة المرتبة + الأبليكين الدافئين.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Step-by-Step Redesign Checklist -->
+    <section id="plan">
+      <div class="sec-head">
+        <h2>📋 خطوات ترتيب الغرفة بالتفصيل</h2>
+        <span>بنفس أثاثك الحالي بدون أي تكسير</span>
+      </div>
+      <div class="plan-grid">
+        <div class="plan-item">
+          <h3><span class="plan-num">1</span>استغلال العمود البارز وراء الشاشة</h3>
+          <p>سنتر المكتب بالظبط على وش العمود (~120 سم) مع شريط LED خفيف خلف الشاشة لتحويله لديكور استوديو، واستغل التجويف الشمال لإخفاء الكهرباء والكاتل.</p>
+        </div>
+        <div class="plan-item">
+          <h3><span class="plan-num">2</span>أفضل مكان للتليفون للتصوير</h3>
+          <p>افصل التليفون عن الرينج لايت وثبته بحامل مكتبي (Desk Clamp Arm) في النص فوق الشاشة الـ 27 بوصة على مستوى العين لتواصل بصري طبيعي أثناء استخدام اللابتوبين.</p>
+        </div>
+        <div class="plan-item">
+          <h3><span class="plan-num">3</span>الرينج لايت المربع بزاوية 45°</h3>
+          <p>انقله للتجويف الشمال وارفعه فوق مستوى العين بـ 30-40 سم بزاوية 45° ناحية وجهك — إضاءة ناعمة سينمائية بدون لمعة على الشاشات أو النظارة.</p>
+        </div>
+        <div class="plan-item">
+          <h3><span class="plan-num">4</span>تنظيم اللابتوبين وذراع المايك</h3>
+          <p>الماك بوك الأساسي تحت الشاشة مباشرة، واللابتوب التاني على ستاند ألومنيوم مائل على الشمال لتوفير المساحة، مع نقل تثبيت ذراع المايك لآخر حافة المكتب من اليمين.</p>
+        </div>
+        <div class="plan-item">
+          <h3><span class="plan-num">5</span>ركن القهوة وإخفاء السلوك</h3>
+          <p>انقل الترابيزة الصغيرة للتجويف اللي شمال العمود تحت المشترك وحط فوقها صندوق إخفاء سلوك (Cable Box) والكاتل والمج عشان الأرضية تفضل نظيفة 100%.</p>
+        </div>
+        <div class="plan-item">
+          <h3><span class="plan-num">6</span>عش العصفور بالليد الأزرق كخلفية</h3>
+          <p>انقل كرسي المرجيحة (عش العصفور) من وراء المكتب لزاوية الشباك اليمين جنب الركنة والشجرة البيضاء — فكيت الزحمة وكسبت خلفية أزرق × ذهبي خرافية للتصوير.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      صُمم ورُندر باستخدام Blender 5.2 Cycles (RTX OptiX) و Three.js — معاينة أونلاين سريعة للموبايل والكمبيوتر
+    </footer>
+  </div>
+
+  <!-- Fullscreen Still Lightbox -->
+  <div id="lightbox">
+    <img id="lb-img" src="" alt="Preview" />
+  </div>
+
+  <script>
+    const lb = document.getElementById('lightbox');
+    const lbImg = document.getElementById('lb-img');
+    document.querySelectorAll('.still-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        lbImg.src = card.dataset.full;
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', () => lb.classList.remove('open'));
+  </script>
+</body>
+</html>

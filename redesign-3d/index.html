@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إعادة تصميم الغرفة 3D | Studio Room Redesign (Three.js)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen">
+    <div class="loader-ring"></div>
+    <div class="loader-text">جاري تجهيز الموديل ثلاثي الأبعاد والماتريال...</div>
+  </div>
+
+  <!-- Phone POV Viewfinder Overlay -->
+  <div id="camera-overlay">
+    <div id="vf-frame" class="viewfinder-frame">
+      <div class="vf-grid"></div>
+      <div class="vf-top-hud">
+        <span class="rec-badge"><span class="rec-dot"></span>REC 4K 60fps</span>
+        <span>ISO 400 · f/1.8 · 24mm</span>
+      </div>
+      <div class="vf-ratio-bar">
+        <button class="vf-ratio-btn active" data-ratio="16:9">16:9 يوتيوب</button>
+        <button class="vf-ratio-btn" data-ratio="9:16">9:16 ريلز / تيك توك</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D Projected Hotspot Pins -->
+  <div id="hotspots-layer"></div>
+
+  <!-- Top Floating Header -->
+  <header class="top-bar">
+    <div class="brand-card">
+      <div class="brand-badge">3D</div>
+      <div class="brand-title">
+        <h1>تصميم وتنظيم غرفة التصوير والعمل</h1>
+        <p>معالجة العمود البارز · أفضل مكان للتليفون واللابتوبين</p>
+      </div>
+    </div>
+
+    <!-- Before / After Switcher -->
+    <div class="mode-switcher" role="tablist" aria-label="المقارنة بين الوضع الحالي والتصميم المقترح">
+      <button class="mode-btn active" data-mode="after">
+        <span class="dot"></span>
+        التصميم المقترح (بعد التنظيم)
+      </button>
+      <button class="mode-btn" data-mode="before">
+        <span class="dot"></span>
+        الوضع الحالي (قبل)
+      </button>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-hotspots" class="icon-pill active">📍 نقاط الشرح</button>
+      <button id="btn-toggle-panel" class="icon-pill active">🎛️ القائمة</button>
+    </div>
+  </header>
+
+  <!-- Right Control Drawer -->
+  <aside id="side-panel" class="side-panel">
+    <!-- Camera Angles -->
+    <section>
+      <div class="panel-section-title">
+        <span>🎥 زوايا الكاميرا (Look Views)</span>
+      </div>
+      <div class="camera-grid">
+        <button class="cam-btn full-width" data-cam="phone_pov">📱 زاوية التليفون (لقطة التصوير الفعلية)</button>
+        <button class="cam-btn active" data-cam="overview">🏠 نظرة عامة 3D</button>
+        <button class="cam-btn" data-cam="desk_column">💻 المكتب والعمود</button>
+        <button class="cam-btn" data-cam="lighting">💡 الإضاءة والزوايا</button>
+        <button class="cam-btn" data-cam="top">📐 مسقط أفقي</button>
+      </div>
+    </section>
+
+    <!-- Lighting & Visual Aids -->
+    <section>
+      <div class="panel-section-title">
+        <span>✨ التحكم في الإضاءة والمعاينة</span>
+      </div>
+      <div class="toggle-list">
+        <label class="toggle-row">
+          <span class="toggle-label"><span class="swatch" style="background:#3ddc97"></span>إظهار مجال رؤية التليفون (FOV)</span>
+          <span class="switch"><input id="toggle-fov" type="checkbox" /><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <span class="toggle-label"><span class="swatch" style="background:#fff6e5"></span>الرينج لايت المربع (Key)</span>
+          <span class="switch"><input id="toggle-ring" type="checkbox" checked /><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <span class="toggle-label"><span class="swatch" style="background:#ffb44c"></span>أبليك الحائط الدافئ (Warm)</span>
+          <span class="switch"><input id="toggle-sconces" type="checkbox" checked /><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <span class="toggle-label"><span class="swatch" style="background:#5b54ff"></span>إضاءة RGB الزرقاء/البنفسجي</span>
+          <span class="switch"><input id="toggle-rgb" type="checkbox" checked /><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <span class="toggle-label"><span class="swatch" style="background:#9d7cff"></span>ليد خلف الشاشة (العمود)</span>
+          <span class="switch"><input id="toggle-bias" type="checkbox" checked /><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
+          <span class="toggle-label"><span class="swatch" style="background:#dbeafe"></span>ضوء نهار خفيف (للمعاينة)</span>
+          <span class="switch"><input id="toggle-daylight" type="checkbox" /><span class="slider"></span></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Clickable Step-by-Step Redesign Points -->
+    <section>
+      <div class="panel-section-title">
+        <span>📋 خطوات تنظيم الغرفة (اضغط للانتقال)</span>
+      </div>
+      <div id="guide-list" class="guide-list"></div>
+    </section>
+  </aside>
+
+  <!-- Hotspot Details Card -->
+  <div id="info-drawer" class="info-drawer hidden">
+    <div class="info-header">
+      <span id="info-tag" class="info-tag">توصية التصميم</span>
+      <button id="info-close" class="info-close" aria-label="إغلاق">✕</button>
+    </div>
+    <h3 id="info-title"></h3>
+    <p id="info-body"></p>
+  </div>
+
+  <!-- Navigation Hint -->
+  <div class="bottom-hint">
+    <span>🖱️ اسحب للتدوير</span>
+    <span>·</span>
+    <span>🔍 سكرول للتقريب</span>
+    <span>·</span>
+    <span>كليك يمين للتحريك</span>
+  </div>
+
+  <!-- Local Modular Project Scripts (works on BOTH file:// and http://) -->
+  <script src="js/textures.js"></script>
+  <script src="js/furniture.js"></script>
+  <script src="js/app.js"></script>
+
+  <!-- Three.js Module Bootstrap -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    window.initRoomStudio(THREE, OrbitControls, RoomEnvironment);
+  </script>
+</body>
+</html>

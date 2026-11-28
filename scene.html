@@ -1,0 +1,2470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive 3D Desk Setup &amp; Studio Room</title>
+  <style>
+    :root {
+      --glass: rgba(12, 15, 26, 0.76);
+      --glass-strong: rgba(14, 18, 32, 0.90);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #6c7cff;
+      --accent-warm: #ffbc58;
+      --accent-rec: #ff4764;
+      --accent-green: #3ddc97;
+      --text: #f3f5fc;
+      --muted: #a8b2cf;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070910;
+      color: var(--text);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #viewport canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Center Crosshair for First-Person Mode */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #crosshair.visible { opacity: 1; }
+
+    .crosshair-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1.5px solid rgba(0, 0, 0, 0.65);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    #crosshair.hovering .crosshair-dot {
+      transform: scale(1.65);
+      background: var(--accent-warm);
+      border-color: #fff;
+      box-shadow: 0 0 14px rgba(255, 188, 88, 0.9);
+    }
+
+    #interact-hint {
+      background: var(--glass-strong);
+      border: 1px solid rgba(255, 188, 88, 0.55);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    #crosshair.hovering #interact-hint {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Top-Left Status Pills */
+    .status-bar {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 30;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+    }
+
+    .pill:hover {
+      border-color: rgba(255, 255, 255, 0.34);
+      background: rgba(24, 30, 52, 0.88);
+    }
+
+    .pill.active {
+      border-color: var(--accent);
+      background: rgba(108, 124, 255, 0.28);
+    }
+
+    .pill.rec-active {
+      border-color: var(--accent-rec);
+      background: rgba(255, 71, 100, 0.24);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .dot.off {
+      background: #666c80;
+      box-shadow: none;
+    }
+
+    .dot.warm { background: var(--accent-warm); }
+    .dot.night { background: var(--accent); }
+    .dot.rec { background: var(--accent-rec); }
+
+    /* Small On-Screen Help Overlay */
+    #help-overlay {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      z-index: 30;
+      width: 256px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #help-overlay.collapsed {
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+    }
+
+    .help-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .help-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .help-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(108, 124, 255, 0.24);
+      color: #c5cdff;
+    }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 10px;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    kbd {
+      display: inline-block;
+      min-width: 24px;
+      text-align: center;
+      padding: 2px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 5px;
+    }
+
+    /* Click-to-Explore Prompt Banner (when unlocked in Walk Mode) */
+    #lock-banner {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 28;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(108, 124, 255, 0.45);
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 12px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    }
+
+    #lock-banner.hidden {
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+    }
+
+    /* Videos View Camera Frame Overlay */
+    #video-view-ui {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #video-view-ui.visible { opacity: 1; }
+
+    .vf-box {
+      position: relative;
+      width: min(82vw, 1140px);
+      aspect-ratio: 16 / 9;
+      max-height: 76vh;
+      border: 2px solid rgba(255, 255, 255, 0.42);
+      border-radius: 10px;
+      box-shadow: 0 0 0 2200px rgba(4, 6, 12, 0.42);
+      transition: all 0.35s ease;
+    }
+
+    .vf-box.vertical {
+      width: auto;
+      height: min(76vh, 720px);
+      aspect-ratio: 9 / 16;
+    }
+
+    .vf-box.no-frame {
+      border-color: transparent;
+      box-shadow: none;
+    }
+
+    .vf-thirds {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px);
+      background-size: 33.333% 33.333%;
+    }
+
+    .vf-box.no-frame .vf-thirds,
+    .vf-box.no-frame .vf-hud { opacity: 0; }
+
+    .vf-hud {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    }
+
+    .rec-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .rec-blink {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-rec);
+      animation: blink 1.1s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+
+    /* Videos View Dock (Bottom Center) */
+    #video-dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 32;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      background: var(--glass-strong);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 7px 9px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+    }
+
+    #video-dock.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .vd-btn {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .vd-btn:hover {
+      background: rgba(108, 124, 255, 0.24);
+      border-color: rgba(108, 124, 255, 0.6);
+    }
+
+    .vd-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .vd-sep {
+      width: 1px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 2px 3px;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 40;
+      background: var(--glass-strong);
+      border: 1px solid rgba(255, 188, 88, 0.45);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 10px;
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <!-- First-Person Crosshair & Hover Prompt -->
+  <div id="crosshair">
+    <div class="crosshair-dot"></div>
+    <div id="interact-hint">Click to toggle Stand Light</div>
+  </div>
+
+  <!-- Top-Left Status & Quick Toggle Pills -->
+  <div class="status-bar">
+    <button id="pill-light" class="pill active" title="Click stand light or press here">
+      <span id="dot-light" class="dot warm"></span>
+      <span id="lbl-light">Stand Light: ON</span>
+    </button>
+    <button id="pill-time" class="pill" title="Press N to toggle Day/Night">
+      <span id="dot-time" class="dot night"></span>
+      <span id="lbl-time">Mode: Night (N)</span>
+    </button>
+    <button id="pill-video" class="pill" title="Press V for Videos View">
+      <span id="dot-video" class="dot off"></span>
+      <span id="lbl-video">Videos View (V)</span>
+    </button>
+    <button id="pill-help" class="pill" title="Press H to toggle controls help">
+      <span>Help (H)</span>
+    </button>
+  </div>
+
+  <!-- Videos View Viewfinder Overlay -->
+  <div id="video-view-ui">
+    <div id="vf-box" class="vf-box">
+      <div class="vf-thirds"></div>
+      <div class="vf-hud">
+        <span class="rec-chip"><span class="rec-blink"></span><span id="rec-label">REC 4K 60fps · PHONE CAM</span></span>
+        <span id="rec-timer">00:00:00</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Videos View Angle Switcher Dock -->
+  <div id="video-dock">
+    <button class="vd-btn active" data-vmode="phone_stand">Phone on Stand</button>
+    <button class="vd-btn" data-vmode="phone_monitor">Top-of-Monitor Cam</button>
+    <button class="vd-btn" data-vmode="monitor_videos">Monitor Videos Feed</button>
+    <button class="vd-btn" data-vmode="cinematic_orbit">Cinematic Room Pan</button>
+    <div class="vd-sep"></div>
+    <button class="vd-btn active" data-ratio="16:9">16:9</button>
+    <button class="vd-btn" data-ratio="9:16">9:16</button>
+    <div class="vd-sep"></div>
+    <button class="vd-btn" id="vd-next-video">Next Video (M)</button>
+    <button class="vd-btn" id="vd-exit">Walk Mode (V)</button>
+  </div>
+
+  <!-- Compact On-Screen Help Overlay -->
+  <aside id="help-overlay">
+    <div class="help-header">
+      <span class="help-title">Controls</span>
+      <span class="help-badge">3D Walk</span>
+    </div>
+    <div class="help-grid">
+      <kbd>W A S D</kbd><span>Move around the room</span>
+      <kbd>Mouse</kbd><span>Click scene to look around</span>
+      <kbd>Click Light</kbd><span>Toggle stand LED on / off</span>
+      <kbd>N</kbd><span>Toggle Day / Night</span>
+      <kbd>V</kbd><span>Toggle Videos View</span>
+      <kbd>M</kbd><span>Switch playing video on monitor</span>
+      <kbd>H</kbd><span>Hide / show this help</span>
+      <kbd>ESC</kbd><span>Release mouse cursor</span>
+    </div>
+  </aside>
+
+  <!-- Subtle Pointer-Lock Prompt -->
+  <div id="lock-banner">
+    <span>Click anywhere in the room to look around (WASD to walk)</span>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =========================================================================
+    // 1. RENDERER, SCENE, CAMERA & ENVIRONMENT
+    // =========================================================================
+    const viewport = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    viewport.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090b15);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTexture;
+    scene.environmentIntensity = 0.26;
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.06, 35);
+    camera.rotation.order = 'YXZ';
+
+    // =========================================================================
+    // 2. PROCEDURAL CANVAS SCREENS (ZERO EXTERNAL ASSETS — LIVE ANIMATED VIDEOS!)
+    // =========================================================================
+    // --- A. 27" Monitor: Animated YouTube / Videos View ---
+    const monCanvas = document.createElement('canvas');
+    monCanvas.width = 960;
+    monCanvas.height = 540;
+    const monCtx = monCanvas.getContext('2d');
+    const monTexture = new THREE.CanvasTexture(monCanvas);
+    monTexture.colorSpace = THREE.SRGBColorSpace;
+
+    let activeVideoIdx = 0; // 0 = YouTube Home Grid (exact photo look), 1..3 = Playing Video Views
+    const VIDEO_CHANNELS = [
+      { title: 'YouTube Home — Studio Feed', accent: '#ff3b5c', bg1: '#151822', bg2: '#23283c' },
+      { title: 'PLAYING: 3D Motion Design Breakdown (4K)', accent: '#38bdf8', bg1: '#0c1b33', bg2: '#312e81' },
+      { title: 'PLAYING: Desk Setup & Studio Lighting Guide', accent: '#f59e0b', bg1: '#2b1808', bg2: '#5b21b6' },
+      { title: 'PLAYING: Live Coding Three.js Shaders', accent: '#34d399', bg1: '#062c22', bg2: '#1e3a8a' },
+    ];
+
+    function drawMonitorScreen(t) {
+      const ctx = monCtx;
+      const w = 960, h = 540;
+      ctx.fillStyle = '#0f1015';
+      ctx.fillRect(0, 0, w, h);
+
+      // Top YouTube bar
+      ctx.fillStyle = '#181a21';
+      ctx.fillRect(0, 0, w, 44);
+      // Red play badge
+      ctx.fillStyle = '#ff2846';
+      ctx.fillRect(20, 12, 30, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(32, 16); ctx.lineTo(42, 22); ctx.lineTo(32, 28); ctx.closePath(); ctx.fill();
+      ctx.font = 'bold 17px system-ui, sans-serif';
+      ctx.fillText('YouTube', 58, 28);
+
+      // Search bar
+      ctx.fillStyle = '#252834';
+      ctx.fillRect(260, 10, 390, 24);
+      ctx.fillStyle = '#8b93a8';
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillText('Search videos, tutorials, motion graphics...', 274, 26);
+
+      // Left Sidebar
+      ctx.fillStyle = '#14161d';
+      ctx.fillRect(0, 44, 134, h - 44);
+      const navLabels = ['Home', 'Shorts', 'Subs', 'Library', 'History', 'Videos', 'Studio'];
+      navLabels.forEach((lbl, i) => {
+        ctx.fillStyle = i === (activeVideoIdx === 0 ? 0 : 5) ? '#2a3042' : '#1b1e28';
+        ctx.fillRect(12, 60 + i * 38, 110, 28);
+        ctx.fillStyle = '#d4daf0';
+        ctx.font = '12px system-ui, sans-serif';
+        ctx.fillText(lbl, 24, 78 + i * 38);
+      });
+
+      if (activeVideoIdx === 0) {
+        // Exact YouTube Homepage Video Grid (matching Photos 4 & 5!)
+        const cards = [
+          { c1: '#1e293b', c2: '#f59e0b', badge: '#38bdf8', txt: 'Build a Montage Tool in 10m', dur: '12:48' },
+          { c1: '#312e81', c2: '#ec4899', badge: '#facc15', txt: 'Dark Tech Motion Graphics', dur: '08:15' },
+          { c1: '#064e3b', c2: '#10b981', badge: '#fbbf24', txt: 'Studio Lighting Breakdown', dur: '15:02' },
+          { c1: '#4c1d95', c2: '#a855f7', badge: '#fb923c', txt: 'What Happens If You Code 3D?', dur: '19:40' },
+          { c1: '#1e3a8a', c2: '#3b82f6', badge: '#f43f5e', txt: 'Desk Setup Transformation', dur: '11:22' },
+          { c1: '#7c2d12', c2: '#f97316', badge: '#fde047', txt: 'Pro Audio & Boom Mic Tips', dur: '09:54' },
+        ];
+        cards.forEach((card, i) => {
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const x = 154 + col * 264;
+          const y = 64 + row * 232;
+          const g = ctx.createLinearGradient(x, y, x + 246, y + 142);
+          g.addColorStop(0, card.c1);
+          g.addColorStop(1, card.c2);
+          ctx.fillStyle = g;
+          ctx.fillRect(x, y, 246, 142);
+
+          // Animated kinetic accent wave inside thumbnail
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          const waveX = x + ((t * 42 + i * 55) % 210);
+          ctx.fillRect(waveX, y + 14, 24, 114);
+
+          // Subject circle + bold headline block
+          ctx.fillStyle = card.badge;
+          ctx.beginPath();
+          ctx.arc(x + 186, y + 62, 34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(0,0,0,0.62)';
+          ctx.fillRect(x + 10, y + 88, 134, 34);
+          ctx.fillStyle = '#ffe55c';
+          ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.fillText(card.txt.slice(0, 17), x + 16, y + 109);
+
+          // Duration tag
+          ctx.fillStyle = 'rgba(0,0,0,0.82)';
+          ctx.fillRect(x + 198, y + 118, 42, 18);
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 11px monospace';
+          ctx.fillText(card.dur, x + 203, y + 131);
+
+          // Channel avatar & title lines below
+          ctx.fillStyle = card.c2;
+          ctx.beginPath();
+          ctx.arc(x + 16, y + 166, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e5e9f5';
+          ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.fillText(card.txt, x + 38, y + 164);
+          ctx.fillStyle = '#8b92a8';
+          ctx.font = '11px system-ui, sans-serif';
+          ctx.fillText('142K views · 2 days ago', x + 38, y + 182);
+        });
+      } else {
+        // Active Full Video Player Mode (Animated Live Motion Graphics Video!)
+        const vid = VIDEO_CHANNELS[activeVideoIdx];
+        const px = 154, py = 62, pw = 560, ph = 330;
+        const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
+        g.addColorStop(0, vid.bg1);
+        g.addColorStop(1, vid.bg2);
+        ctx.fillStyle = g;
+        ctx.fillRect(px, py, pw, ph);
+
+        // Animated geometric motion-graphics scene inside the playing video
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px, py, pw, ph);
+        ctx.clip();
+
+        // Orbiting glowing rings & kinetic equalizer bars
+        for (let k = 0; k < 5; k++) {
+          const rx = px + pw * 0.5 + Math.cos(t * (0.9 + k * 0.25) + k) * (95 + k * 24);
+          const ry = py + ph * 0.48 + Math.sin(t * (1.1 + k * 0.2) + k * 1.4) * (58 + k * 12);
+          ctx.strokeStyle = k % 2 === 0 ? vid.accent : '#ffffff';
+          ctx.globalAlpha = 0.45;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 24 + k * 10, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Animated audio spectrum bars
+        for (let b = 0; b < 24; b++) {
+          const bh = 24 + Math.abs(Math.sin(t * 4.5 + b * 0.55)) * 96;
+          ctx.fillStyle = b % 2 === 0 ? vid.accent : 'rgba(255,255,255,0.82)';
+          ctx.fillRect(px + 54 + b * 19, py + ph - 48 - bh, 11, bh);
+        }
+
+        // Video player title + progress scrubber
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(px, py + ph - 34, pw, 34);
+        const prog = ((t * 0.08) % 1) * (pw - 28);
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.fillRect(px + 14, py + ph - 26, pw - 28, 5);
+        ctx.fillStyle = '#ff2846';
+        ctx.fillRect(px + 14, py + ph - 26, prog, 5);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText('▶ LIVE PREVIEW · 4K 60FPS', px + 16, py + ph - 8);
+        ctx.restore();
+
+        // Video title below player
+        ctx.fillStyle = '#f3f6ff';
+        ctx.font = 'bold 16px system-ui, sans-serif';
+        ctx.fillText(vid.title, px, py + ph + 30);
+        ctx.fillStyle = '#9aa3bd';
+        ctx.font = '12px system-ui, sans-serif';
+        ctx.fillText('Press M to switch channel · Glowing live procedural video canvas', px, py + ph + 52);
+
+        // Right Up-Next queue column
+        for (let q = 0; q < 4; q++) {
+          const qy = 62 + q * 112;
+          ctx.fillStyle = q === activeVideoIdx - 1 ? '#3b4266' : '#1b1f2d';
+          ctx.fillRect(728, qy, 214, 98);
+          ctx.fillStyle = ['#ff3b5c', '#38bdf8', '#f59e0b', '#34d399'][q];
+          ctx.fillRect(736, qy + 10, 92, 78);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = 'bold 11px system-ui, sans-serif';
+          ctx.fillText(`Studio Clip #${q + 1}`, 838, qy + 32);
+          ctx.fillStyle = '#8b92a8';
+          ctx.font = '10px system-ui, sans-serif';
+          ctx.fillText('4K · 60fps', 838, qy + 52);
+        }
+      }
+      monTexture.needsUpdate = true;
+    }
+
+    // --- B. Dark MacBook Screen (Vibrant Blue/Cyan/Green Diagonal Wallpaper — Photos 4 & 5) ---
+    function createMacTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 320;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 512, 320);
+      g.addColorStop(0, '#072463');
+      g.addColorStop(0.36, '#0b6cf2');
+      g.addColorStop(0.68, '#1be0b5');
+      g.addColorStop(1, '#203185');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 320);
+
+      ctx.fillStyle = 'rgba(130, 255, 198, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(155, 0); ctx.lineTo(345, 0); ctx.lineTo(220, 320); ctx.lineTo(75, 320);
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = 'rgba(20, 110, 255, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(315, 0); ctx.lineTo(495, 0); ctx.lineTo(395, 320); ctx.lineTo(245, 320);
+      ctx.closePath(); ctx.fill();
+
+      // Top menu bar + white top-left widget (matches Photo 4!)
+      ctx.fillStyle = 'rgba(10,14,24,0.52)';
+      ctx.fillRect(0, 0, 512, 18);
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.fillRect(16, 28, 98, 62);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(24, 40, 46, 10);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(24, 58, 76, 8);
+      ctx.fillRect(24, 72, 58, 8);
+
+      // macOS Dock
+      ctx.fillStyle = 'rgba(16,20,34,0.68)';
+      ctx.fillRect(126, 286, 260, 24);
+      const dockCols = ['#38bdf8', '#4ade80', '#fb7185', '#facc15', '#a78bfa', '#f97316', '#2dd4bf', '#ffffff'];
+      dockCols.forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(138 + i * 30, 291, 16, 14);
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // --- C. Left Silver Laptop Screen (Light Workspace / Dashboard — Photos 4 & 5) ---
+    function createSecondLaptopTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 320;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f2f4f8';
+      ctx.fillRect(0, 0, 512, 320);
+
+      // Left sidebar
+      ctx.fillStyle = '#e3e7f0';
+      ctx.fillRect(0, 0, 104, 294);
+      for (let i = 0; i < 7; i++) {
+        ctx.fillStyle = i === 1 ? '#6366f1' : '#c5ccd9';
+        ctx.fillRect(14, 24 + i * 32, 76, 16);
+      }
+      // White workspace card + orange action CTA (matches Photo 4 & 5!)
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(122, 24, 370, 134);
+      ctx.fillRect(122, 172, 178, 106);
+      ctx.fillRect(314, 172, 178, 106);
+
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(382, 114, 92, 28);
+      ctx.fillStyle = '#94a3b8';
+      for (let i = 0; i < 4; i++) ctx.fillRect(138, 42 + i * 20, 210 - i * 24, 9);
+
+      // Dark bottom taskbar with colorful pinned icons
+      ctx.fillStyle = '#1d212e';
+      ctx.fillRect(0, 294, 512, 26);
+      for (let i = 0; i < 9; i++) {
+        ctx.fillStyle = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#a78bfa', '#38bdf8', '#fb7185', '#e2e8f0', '#4ade80'][i];
+        ctx.fillRect(110 + i * 24, 300, 14, 14);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // --- D. Phone Live Recording Screen inside Ring Light ---
+    function createPhoneRecTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 440;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 256, 440);
+      g.addColorStop(0, '#2c2262');
+      g.addColorStop(0.55, '#47366d');
+      g.addColorStop(1, '#7a5236');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 440);
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(85, 0); ctx.lineTo(85, 440);
+      ctx.moveTo(170, 0); ctx.lineTo(170, 440);
+      ctx.moveTo(0, 146); ctx.lineTo(256, 146);
+      ctx.moveTo(0, 293); ctx.lineTo(256, 293);
+      ctx.stroke();
+      ctx.fillStyle = '#ff3b5c';
+      ctx.beginPath(); ctx.arc(26, 28, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 16px monospace';
+      ctx.fillText('REC 4K', 42, 34);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    drawMonitorScreen(0);
+    const macTexture = createMacTexture();
+    const secondLapTexture = createSecondLaptopTexture();
+    const phoneRecTexture = createPhoneRecTexture();
+
+    // =========================================================================
+    // 3. SHARED PBR MATERIALS (PURE THREE.JS — NO IMPORTED TEXTURES)
+    // =========================================================================
+    const M = {
+      wall: new THREE.MeshStandardMaterial({ color: 0xe6e2dc, roughness: 0.88, metalness: 0.02 }),
+      column: new THREE.MeshStandardMaterial({ color: 0xebe7e1, roughness: 0.84, metalness: 0.02 }),
+      ceiling: new THREE.MeshStandardMaterial({ color: 0xf4f3f0, roughness: 0.92 }),
+      trimWhite: new THREE.MeshStandardMaterial({ color: 0xf5f3ef, roughness: 0.45, metalness: 0.05 }),
+      skirtingBeige: new THREE.MeshStandardMaterial({ color: 0xc5b4a2, roughness: 0.35, metalness: 0.05 }),
+      skirtingDark: new THREE.MeshStandardMaterial({ color: 0x4b3f36, roughness: 0.38 }),
+      tileBlack: new THREE.MeshPhysicalMaterial({ color: 0x151720, roughness: 0.24, metalness: 0.06, clearcoat: 0.45, clearcoatRoughness: 0.18 }),
+      tileWhite: new THREE.MeshPhysicalMaterial({ color: 0xebe6df, roughness: 0.28, metalness: 0.04, clearcoat: 0.38, clearcoatRoughness: 0.22 }),
+      grout: new THREE.MeshStandardMaterial({ color: 0x4b4c54, roughness: 0.92 }),
+      rugBase: new THREE.MeshStandardMaterial({ color: 0xbeb9b2, roughness: 0.96 }),
+      rugPatchLight: new THREE.MeshStandardMaterial({ color: 0xd9d4cc, roughness: 0.96 }),
+      rugPatchDark: new THREE.MeshStandardMaterial({ color: 0x918c88, roughness: 0.96 }),
+      deskWhite: new THREE.MeshStandardMaterial({ color: 0xf3f3f1, roughness: 0.36, metalness: 0.04 }),
+      wood: new THREE.MeshStandardMaterial({ color: 0xb78b60, roughness: 0.56, metalness: 0.03 }),
+      woodDark: new THREE.MeshStandardMaterial({ color: 0x7b583a, roughness: 0.62 }),
+      darkMetal: new THREE.MeshStandardMaterial({ color: 0x191b22, roughness: 0.34, metalness: 0.82 }),
+      matteBlack: new THREE.MeshStandardMaterial({ color: 0x13151b, roughness: 0.72, metalness: 0.10 }),
+      chrome: new THREE.MeshStandardMaterial({ color: 0xe6eaf2, roughness: 0.14, metalness: 0.96 }),
+      silverAlum: new THREE.MeshStandardMaterial({ color: 0xa4aab5, roughness: 0.30, metalness: 0.84 }),
+      gold: new THREE.MeshStandardMaterial({ color: 0xd8a84b, roughness: 0.28, metalness: 0.88 }),
+      sofaFabric: new THREE.MeshStandardMaterial({ color: 0xc2b2a3, roughness: 0.90 }),
+      sofaButton: new THREE.MeshStandardMaterial({ color: 0xa69688, roughness: 0.92 }),
+      clothGrey: new THREE.MeshStandardMaterial({ color: 0x9b9ba6, roughness: 0.92 }),
+      pillowLight: new THREE.MeshStandardMaterial({ color: 0xe8e4de, roughness: 0.88 }),
+      pillowMid: new THREE.MeshStandardMaterial({ color: 0x999390, roughness: 0.88 }),
+      pillowDark: new THREE.MeshStandardMaterial({ color: 0x56555f, roughness: 0.88 }),
+      curtain: new THREE.MeshPhysicalMaterial({
+        color: 0xa09cad,
+        roughness: 0.55,
+        metalness: 0.22,
+        sheen: 0.65,
+        sheenColor: new THREE.Color(0xdad7ef),
+        side: THREE.DoubleSide,
+      }),
+      glass: new THREE.MeshPhysicalMaterial({
+        color: 0xdff0ff,
+        roughness: 0.08,
+        metalness: 0.05,
+        transmission: 0.72,
+        transparent: true,
+        opacity: 0.65,
+      }),
+      teaLiquid: new THREE.MeshStandardMaterial({ color: 0x2a1408, roughness: 0.18 }),
+      deskMat: new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.88 }),
+      deskMatLine: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75 }),
+      notebook: new THREE.MeshStandardMaterial({ color: 0xf4e3a2, roughness: 0.8 }),
+      sconceGlow: new THREE.MeshStandardMaterial({
+        color: 0xffe4a0,
+        emissive: new THREE.Color(0xffb442),
+        emissiveIntensity: 2.8,
+        roughness: 0.2,
+      }),
+      ringGlow: new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: new THREE.Color(0xfff7ec),
+        emissiveIntensity: 3.6,
+        roughness: 0.12,
+      }),
+      rgbGlow: new THREE.MeshStandardMaterial({
+        color: 0x7668ff,
+        emissive: new THREE.Color(0x4a3aff),
+        emissiveIntensity: 3.4,
+        roughness: 0.2,
+      }),
+      windowSky: new THREE.MeshBasicMaterial({ color: 0x0b1026 }),
+      doorWood: new THREE.MeshStandardMaterial({ color: 0x8d6746, roughness: 0.6 }),
+    };
+
+    function shadowify(obj, cast = true, receive = true) {
+      obj.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = cast;
+          c.receiveShadow = receive;
+        }
+      });
+      return obj;
+    }
+
+    function makeRoundedBox(w, h, d, r, mat) {
+      const cr = Math.min(r, w * 0.42, d * 0.42);
+      const shape = new THREE.Shape();
+      const x = -w / 2, y = -d / 2;
+      shape.moveTo(x + cr, y);
+      shape.lineTo(x + w - cr, y);
+      shape.quadraticCurveTo(x + w, y, x + w, y + cr);
+      shape.lineTo(x + w, y + d - cr);
+      shape.quadraticCurveTo(x + w, y + d, x + w - cr, y + d);
+      shape.lineTo(x + cr, y + d);
+      shape.quadraticCurveTo(x, y + d, x, y + d - cr);
+      shape.lineTo(x, y + cr);
+      shape.quadraticCurveTo(x, y, x + cr, y);
+
+      const bevel = Math.min(0.006, h * 0.16, cr * 0.4);
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: h,
+        bevelEnabled: bevel > 0.001,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 2,
+      });
+      geo.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    // =========================================================================
+    // 4. ENCLOSED ROOM ARCHITECTURE (EXACT PHOTO GEOMETRY)
+    // =========================================================================
+    const W = 4.20; // X: -2.10 (Left Desk Wall) to +2.10 (Right Sofa Wall)
+    const D = 4.70; // Z: -2.30 (Back Window Wall) to +2.40 (Front Door Wall)
+    const H = 2.95; // Ceiling Height
+
+    const roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+
+    // Grout Subfloor Slab
+    const subFloor = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.06, D + 0.2), M.grout);
+    subFloor.position.set(0, -0.03, 0.05);
+    subFloor.receiveShadow = true;
+    roomGroup.add(subFloor);
+
+    // Real 3D Checkered Ceramic Floor Tiles using InstancedMesh (pure Three.js geometry!)
+    const tileSize = 0.42;
+    const cols = Math.ceil(W / tileSize);
+    const rows = Math.ceil(D / tileSize);
+    const tileGeo = new THREE.BoxGeometry(tileSize - 0.008, 0.008, tileSize - 0.008);
+    const blackTiles = new THREE.InstancedMesh(tileGeo, M.tileBlack, Math.ceil((cols * rows) / 2) + 2);
+    const whiteTiles = new THREE.InstancedMesh(tileGeo, M.tileWhite, Math.ceil((cols * rows) / 2) + 2);
+    blackTiles.receiveShadow = true;
+    whiteTiles.receiveShadow = true;
+
+    const dummy = new THREE.Object3D();
+    let bi = 0, wi = 0;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const tx = -W / 2 + tileSize / 2 + c * tileSize;
+        const tz = -2.30 + tileSize / 2 + r * tileSize;
+        dummy.position.set(tx, 0.004, tz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        if ((r + c) % 2 === 0) blackTiles.setMatrixAt(bi++, dummy.matrix);
+        else whiteTiles.setMatrixAt(wi++, dummy.matrix);
+      }
+    }
+    blackTiles.count = bi;
+    whiteTiles.count = wi;
+    roomGroup.add(blackTiles, whiteTiles);
+
+    // Walls (All 4 sides enclosed for full 360° first-person walking)
+    const addWall = (w, h, d, x, y, z, mat = M.wall) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.receiveShadow = true;
+      m.castShadow = true;
+      roomGroup.add(m);
+      return m;
+    };
+
+    // Left wall (x = -2.10), Right wall (x = +2.10), Front wall (z = +2.40), Ceiling
+    addWall(0.14, H, D + 0.2, -W / 2 - 0.07, H / 2, 0.05);
+    addWall(0.14, H, D + 0.2, W / 2 + 0.07, H / 2, 0.05);
+    addWall(W + 0.2, H, 0.14, 0, H / 2, 2.40 + 0.07);
+    addWall(W + 0.2, 0.12, D + 0.2, 0, H + 0.06, 0.05, M.ceiling);
+
+    // Back Window Wall (z = -2.30) with Large Balcony Opening
+    addWall(0.36, H, 0.14, -W / 2 + 0.18, H / 2, -2.30 - 0.07);
+    addWall(0.96, H, 0.14, W / 2 - 0.48, H / 2, -2.30 - 0.07);
+    // Curtain soffit header box (seen clearly at top of Photos 1 & 2)
+    addWall(W, 0.40, 0.22, 0, H - 0.20, -2.24, M.wall);
+
+    // Balcony Glass & Exterior Sky Backdrop behind Curtains
+    const windowBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(3.10, H - 0.34), M.windowSky);
+    windowBackdrop.position.set(-0.28, (H - 0.34) / 2, -2.42);
+    roomGroup.add(windowBackdrop);
+    // Aluminum balcony mullions
+    [-1.05, -0.28, 0.48].forEach((mx) => {
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.045, H - 0.36, 0.045), M.darkMetal);
+      mullion.position.set(mx, (H - 0.36) / 2, -2.36);
+      roomGroup.add(mullion);
+    });
+
+    // *** PROTRUDING STRUCTURAL COLUMN BEHIND THE MONITOR (Left Wall) ***
+    // Spans z = -0.34 to +0.86 (1.20m wide), protrudes 0.24m (front face at x = -1.86)
+    const colW = 0.24;
+    const colLen = 1.20;
+    const colZ = 0.26;
+    addWall(colW, H, colLen, -W / 2 + colW / 2, H / 2, colZ, M.column);
+
+    // Exact thin vertical decorative trim strips on both vertical edges of column (Photos 4 & 5)
+    [-colLen / 2 + 0.014, colLen / 2 - 0.014].forEach((dz) => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.012, H - 0.16, 0.016), M.trimWhite);
+      strip.position.set(-W / 2 + colW + 0.005, H / 2 + 0.04, colZ + dz);
+      roomGroup.add(strip);
+    });
+
+    // Ceramic Baseboard / Skirting with dark top trim (exact match to Photo 5)
+    const addSkirt = (w, d, x, z) => {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.10, d), M.skirtingBeige);
+      base.position.set(x, 0.055, z);
+      base.receiveShadow = true;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(w + 0.002, 0.014, d + 0.002), M.skirtingDark);
+      stripe.position.set(x, 0.108, z);
+      roomGroup.add(base, stripe);
+    };
+    addSkirt(0.018, D, -W / 2 + 0.009, 0.05);
+    addSkirt(0.018, D, W / 2 - 0.009, 0.05);
+    addSkirt(W, 0.018, 0, 2.40 - 0.009);
+    addSkirt(0.96, 0.018, W / 2 - 0.48, -2.30 + 0.009);
+    // Column wrapped skirting
+    addSkirt(0.018, colLen + 0.02, -W / 2 + colW + 0.009, colZ);
+    addSkirt(colW + 0.02, 0.018, -W / 2 + colW / 2, colZ - colLen / 2 - 0.009);
+    addSkirt(colW + 0.02, 0.018, -W / 2 + colW / 2, colZ + colLen / 2 + 0.009);
+
+    // Ceiling Gypsum Crown Molding (Cornice)
+    const addCornice = (w, d, x, z) => {
+      const c1 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.09, d), M.trimWhite);
+      c1.position.set(x, H - 0.045, z);
+      roomGroup.add(c1);
+    };
+    addCornice(0.09, D, -W / 2 + 0.045, 0.05);
+    addCornice(0.09, D, W / 2 - 0.045, 0.05);
+    addCornice(W, 0.09, 0, -2.30 + 0.045);
+    addCornice(W, 0.09, 0, 2.40 - 0.045);
+
+    // Interior Door on Front Wall (behind spawn point)
+    const doorGroup = new THREE.Group();
+    doorGroup.position.set(-0.65, 0, 2.38);
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.16, 0.06), M.woodDark);
+    doorFrame.position.y = 1.08;
+    const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.88, 2.10, 0.045), M.doorWood);
+    doorLeaf.position.set(0, 1.05, -0.01);
+    const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.022, 0.05), M.chrome);
+    doorHandle.position.set(0.32, 1.02, -0.04);
+    doorGroup.add(doorFrame, doorLeaf, doorHandle);
+    roomGroup.add(doorGroup);
+
+    // Flush Ceiling Lamp Fixture
+    const ceilingLampDisc = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.24, 0.04, 28),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: new THREE.Color(0xfff5e4), emissiveIntensity: 0.45 })
+    );
+    ceilingLampDisc.position.set(0, H - 0.02, 0.15);
+    roomGroup.add(ceilingLampDisc);
+
+    // =========================================================================
+    // 5. WALL DETAILS ON LEFT WALL (Power Strip, Wall Switch, Wall Fan, Mirror)
+    // =========================================================================
+    // Multi-Socket Wall Power Strip (front-left recessed wall next to column — Photos 2 & 5)
+    const outletGroup = new THREE.Group();
+    outletGroup.position.set(-W / 2 + 0.015, 0.98, 0.98);
+    outletGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.24, 0.075), M.trimWhite));
+    for (let i = 0; i < 4; i++) {
+      const sock = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.036, 0.046), M.matteBlack);
+      sock.position.set(0.015, -0.075 + i * 0.05, 0);
+      outletGroup.add(sock);
+      if (i > 0) {
+        const plug = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.03), i === 3 ? M.trimWhite : M.matteBlack);
+        plug.position.set(0.035, -0.075 + i * 0.05, 0);
+        outletGroup.add(plug);
+      }
+    }
+    roomGroup.add(outletGroup);
+
+    // Small dark wall electrical socket low on far-left wall (Photo 5 far left)
+    const lowSocket = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.075, 0.095), M.darkMetal);
+    lowSocket.position.set(-W / 2 + 0.008, 0.56, 1.72);
+    roomGroup.add(lowSocket);
+
+    // Helper: Detailed Mesh Wire Fan Head
+    function buildFanHead(radius = 0.22) {
+      const g = new THREE.Group();
+      const outerRim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.009, 10, 32), M.darkMetal);
+      outerRim.rotation.y = Math.PI / 2;
+      g.add(outerRim);
+      const innerRim = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.55, 0.005, 8, 24), M.darkMetal);
+      innerRim.rotation.y = Math.PI / 2;
+      innerRim.position.x = 0.02;
+      g.add(innerRim);
+      // Wire spokes
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, radius * 2, 5), M.darkMetal);
+        spoke.position.x = 0.015;
+        spoke.rotation.x = a;
+        g.add(spoke);
+      }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.07, 16), M.darkMetal);
+      hub.rotation.z = Math.PI / 2;
+      g.add(hub);
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.008, radius * 0.78, 0.075), M.matteBlack);
+        blade.position.set(0.008, Math.cos(a) * radius * 0.42, Math.sin(a) * radius * 0.42);
+        blade.rotation.x = a;
+        blade.rotation.y = 0.22;
+        g.add(blade);
+      }
+      return g;
+    }
+
+    // Wall-Mounted Fan High on Left Wall + Unplugged Dangling Cord & Plug (Photos 2, 4 & 5!)
+    const wallFanGroup = new THREE.Group();
+    wallFanGroup.position.set(-W / 2 + 0.06, 2.28, 1.38);
+    const wfMount = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.14, 6, 12), new THREE.MeshStandardMaterial({ color: 0x3f4a43, roughness: 0.5 }));
+    wfMount.position.set(-0.02, -0.14, 0);
+    wallFanGroup.add(wfMount);
+    const wfHead = buildFanHead(0.24);
+    wfHead.position.set(0.14, 0.04, 0);
+    wfHead.rotation.z = -0.26;
+    wallFanGroup.add(wfHead);
+    // Dangling unplugged cord & 2-pin plug (Photo 4 & 5!)
+    const wfCord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.28, 6), M.matteBlack);
+    wfCord.position.set(-0.02, -0.24, 0.07);
+    const wfPlug = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.036, 0.024), M.matteBlack);
+    wfPlug.position.set(-0.02, -0.39, 0.07);
+    wallFanGroup.add(wfCord, wfPlug);
+    roomGroup.add(wallFanGroup);
+
+    // Ornate Dark Oval Wall Mirror/Frame beside Wall Fan (Photo 2 top-left)
+    const ornateFrame = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.024, 10, 24), M.darkMetal);
+    ornateFrame.scale.set(1, 1.35, 0.6);
+    ornateFrame.rotation.y = Math.PI / 2;
+    ornateFrame.position.set(-W / 2 + 0.02, 2.22, 1.02);
+    roomGroup.add(ornateFrame);
+
+    // Standing Pedestal Fan ("FRESH") on Floor Left of Desk (Photo 5 far left)
+    const standFan = new THREE.Group();
+    standFan.position.set(-1.68, 0, 1.62);
+    standFan.rotation.y = 0.28;
+    const sfBase = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.018, 10, 28), M.darkMetal);
+    sfBase.rotation.x = Math.PI / 2;
+    sfBase.position.y = 0.018;
+    const sfPole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 1.18, 12), M.darkMetal);
+    sfPole.position.y = 0.60;
+    const sfHead = buildFanHead(0.24);
+    sfHead.position.y = 1.24;
+    standFan.add(sfBase, sfPole, sfHead);
+    shadowify(standFan);
+    roomGroup.add(standFan);
+
+    // =========================================================================
+    // 6. PLEATED SHIMMERING CURTAINS (Back Wall)
+    // =========================================================================
+    const curtainGroup = new THREE.Group();
+    const curtainRod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 3.16, 16), M.darkMetal);
+    curtainRod.rotation.z = Math.PI / 2;
+    curtainRod.position.set(-0.28, 2.52, -2.16);
+    curtainGroup.add(curtainRod);
+
+    function makeCurtainPanel(width, centerX) {
+      const geo = new THREE.PlaneGeometry(width, 2.52, 52, 18);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const normY = (py + 1.26) / 2.52;
+        const fold = Math.sin((px / width) * Math.PI * 12) * (0.055 + (1 - normY) * 0.03);
+        pos.setZ(i, fold + Math.sin(normY * Math.PI) * 0.02);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, M.curtain);
+      mesh.position.set(centerX, 1.26, -2.14);
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      // Metallic grommet rings at top
+      for (let g = 0; g < 8; g++) {
+        const gx = centerX - width / 2 + 0.09 + (g / 7) * (width - 0.18);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.005, 8, 16), M.silverAlum);
+        ring.position.set(gx, 2.51, -2.14);
+        curtainGroup.add(ring);
+      }
+      return mesh;
+    }
+    curtainGroup.add(makeCurtainPanel(1.52, -1.03));
+    curtainGroup.add(makeCurtainPanel(1.52, 0.48));
+    roomGroup.add(curtainGroup);
+
+    // =========================================================================
+    // 7. AREA RUG (Pure Geometry Layered Abstract Distressed Patches)
+    // =========================================================================
+    const rugGroup = new THREE.Group();
+    rugGroup.position.set(0.12, 0.011, 0.22);
+    const rugBase = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.008, 2.38), M.rugBase);
+    rugBase.receiveShadow = true;
+    rugGroup.add(rugBase);
+    // Layered low-profile geometric mottled patches for authentic distressed rug look
+    const patchCoords = [
+      [-0.45, -0.65, 0.55, 0.62, M.rugPatchLight],
+      [0.35, -0.45, 0.64, 0.78, M.rugPatchDark],
+      [-0.25, 0.25, 0.72, 0.66, M.rugPatchLight],
+      [0.42, 0.65, 0.58, 0.72, M.rugPatchLight],
+      [-0.48, 0.78, 0.50, 0.55, M.rugPatchDark],
+      [0.05, -0.08, 0.54, 0.52, M.rugPatchDark],
+    ];
+    patchCoords.forEach(([px, pz, pw, pd, mat], idx) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.002, pd), mat);
+      p.position.set(px, 0.0045 + idx * 0.0002, pz);
+      p.receiveShadow = true;
+      rugGroup.add(p);
+    });
+    roomGroup.add(rugGroup);
+
+    // =========================================================================
+    // 8. RIGHT WALL: TWO WARM CIRCULAR SCONCES + L-SHAPED TUFTED SOFA
+    // =========================================================================
+    const sconceZList = [-0.42, 1.18];
+    sconceZList.forEach((sz) => {
+      const sg = new THREE.Group();
+      sg.position.set(W / 2 - 0.03, 1.90, sz);
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.018, 14, 32), M.darkMetal);
+      outerRing.rotation.y = Math.PI / 2;
+      const glowDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.026, 28), M.sconceGlow);
+      glowDisc.rotation.z = Math.PI / 2;
+      glowDisc.position.x = -0.008;
+      sg.add(outerRing, glowDisc);
+      roomGroup.add(sg);
+    });
+
+    // Beige Tufted Sectional Sofa (exact match to Photos 1, 2, 3)
+    const sofaGroup = new THREE.Group();
+    sofaGroup.position.set(1.58, 0, 0.68);
+    // Wooden base rail & legs
+    const sofaWoodRail = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.08, 2.94), M.wood);
+    sofaWoodRail.position.set(0, 0.12, 0);
+    sofaGroup.add(sofaWoodRail);
+    [[-0.38, -1.40], [0.38, -1.40], [-0.38, 0], [0.38, 0], [-0.38, 1.40], [0.38, 1.40]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.014, 0.10, 10), M.darkMetal);
+      leg.position.set(lx, 0.05, lz);
+      sofaGroup.add(leg);
+    });
+    // Seat cushion, backrest frame, armrests
+    const seatBase = makeRoundedBox(0.86, 0.22, 2.82, 0.05, M.sofaFabric);
+    seatBase.position.set(-0.02, 0.16, 0);
+    sofaGroup.add(seatBase);
+
+    const sofaBack = makeRoundedBox(0.15, 0.56, 2.92, 0.04, M.sofaFabric);
+    sofaBack.position.set(0.38, 0.20, 0);
+    sofaGroup.add(sofaBack);
+
+    const armLeft = makeRoundedBox(0.90, 0.44, 0.16, 0.04, M.sofaFabric);
+    armLeft.position.set(0, 0.18, -1.41);
+    sofaGroup.add(armLeft);
+
+    // Sectional chaise corner return toward front-right (visible in Photo 1 bottom-right!)
+    const chaiseReturn = makeRoundedBox(0.90, 0.22, 0.72, 0.05, M.sofaFabric);
+    chaiseReturn.position.set(-0.02, 0.16, 1.42);
+    sofaGroup.add(chaiseReturn);
+
+    // 4 Tufted Back Pillows with recessed center button
+    for (let i = 0; i < 4; i++) {
+      const cz = -0.96 + i * 0.66;
+      const cushion = makeRoundedBox(0.19, 0.42, 0.63, 0.05, M.sofaFabric);
+      cushion.position.set(0.24, 0.37, cz);
+      cushion.rotation.z = 0.11;
+      sofaGroup.add(cushion);
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), M.sofaButton);
+      btn.position.set(0.15, 0.56, cz);
+      sofaGroup.add(btn);
+    }
+
+    // Geometric Patterned Throw Pillow (3D multi-tone faceted tiles — pure primitives!)
+    const geoPillow = new THREE.Group();
+    geoPillow.position.set(0.04, 0.52, -0.84);
+    geoPillow.rotation.set(0.12, 0.38, 0.26);
+    const pCore = makeRoundedBox(0.10, 0.34, 0.34, 0.04, M.pillowLight);
+    pCore.position.y = -0.17;
+    geoPillow.add(pCore);
+    const pMats = [M.pillowLight, M.pillowMid, M.pillowDark];
+    for (let gy = -1; gy <= 1; gy++) {
+      for (let gz = -1; gz <= 1; gz++) {
+        const diamond = new THREE.Mesh(
+          new THREE.BoxGeometry(0.012, 0.068, 0.068),
+          pMats[(gy + gz + 4) % 3]
+        );
+        diamond.rotation.x = Math.PI / 4;
+        diamond.position.set(-0.052, gy * 0.095, gz * 0.095);
+        geoPillow.add(diamond);
+      }
+    }
+    sofaGroup.add(geoPillow);
+
+    // Crumpled Grey Hoodie / Cloth beside pillow (Photo 1)
+    const cloth1 = makeRoundedBox(0.32, 0.075, 0.34, 0.04, M.clothGrey);
+    cloth1.position.set(-0.14, 0.38, -0.44);
+    cloth1.rotation.y = 0.42;
+    const cloth2 = makeRoundedBox(0.20, 0.06, 0.22, 0.035, M.clothGrey);
+    cloth2.position.set(-0.08, 0.42, -0.34);
+    cloth2.rotation.set(0.15, -0.3, 0.1);
+    sofaGroup.add(cloth1, cloth2);
+
+    // Black Leather Laptop Backpack sitting upright in center of sofa (Photo 1!)
+    const backpack = new THREE.Group();
+    backpack.position.set(-0.06, 0.39, 0.06);
+    backpack.rotation.set(0.08, -0.36, -0.15);
+    const bpBody = makeRoundedBox(0.17, 0.42, 0.30, 0.06, M.matteBlack);
+    const bpPocket = makeRoundedBox(0.04, 0.24, 0.24, 0.03, M.darkMetal);
+    bpPocket.position.set(-0.08, 0.03, 0);
+    const bpStrap = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.014, 8, 16, Math.PI), M.matteBlack);
+    bpStrap.position.set(0.08, 0.14, 0.16);
+    bpStrap.rotation.y = 0.5;
+    backpack.add(bpBody, bpPocket, bpStrap);
+    sofaGroup.add(backpack);
+
+    // Small white cloth/socks on front-right chaise (Photo 1 bottom-right)
+    const whiteCloth = makeRoundedBox(0.14, 0.05, 0.20, 0.03, M.trimWhite);
+    whiteCloth.position.set(-0.16, 0.38, 1.32);
+    whiteCloth.rotation.y = 0.35;
+    sofaGroup.add(whiteCloth);
+
+    shadowify(sofaGroup);
+    roomGroup.add(sofaGroup);
+
+    // =========================================================================
+    // 9. BACK-RIGHT CORNER: SMALL GLASS SIDE TABLE + WHITE DECORATIVE TREE
+    // =========================================================================
+    const sideTable = new THREE.Group();
+    sideTable.position.set(1.16, 0, -1.86);
+    const stTop = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.022, 0.44),
+      new THREE.MeshPhysicalMaterial({ color: 0x20232e, roughness: 0.16, metalness: 0.2, clearcoat: 0.6 })
+    );
+    stTop.position.y = 0.56;
+    const stLower = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.018, 0.36), M.wood);
+    stLower.position.y = 0.16;
+    sideTable.add(stTop, stLower);
+    [[-0.24, -0.19], [0.24, -0.19], [-0.24, 0.19], [0.24, 0.19]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.56, 8), M.darkMetal);
+      leg.position.set(lx, 0.28, lz);
+      sideTable.add(leg);
+    });
+    // Small tabletop clutter (mini clock, cup holder, small boxes — Photos 2 & 3)
+    const miniClock = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.025, 16), new THREE.MeshStandardMaterial({ color: 0x5c7cfa, roughness: 0.35 }));
+    miniClock.rotation.x = Math.PI / 2;
+    miniClock.position.set(-0.14, 0.61, 0.04);
+    const cupHolder = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.038, 0.11, 14), M.darkMetal);
+    cupHolder.position.set(0.05, 0.625, -0.06);
+    const smallBox = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.045, 0.07), M.trimWhite);
+    smallBox.position.set(0.14, 0.592, 0.08);
+    sideTable.add(miniClock, cupHolder, smallBox);
+    shadowify(sideTable);
+    roomGroup.add(sideTable);
+
+    // Tall White-Leaved Decorative Tree (Back-Right Corner — Photos 1, 2, 3)
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(1.78, 0, -1.96);
+    const treePot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.11, 0.28, 16), M.matteBlack);
+    treePot.position.y = 0.14;
+    treeGroup.add(treePot);
+
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f6ff,
+      roughness: 0.55,
+      emissive: new THREE.Color(0x282068),
+      emissiveIntensity: 0.28,
+      side: THREE.DoubleSide,
+    });
+    const branches = [
+      [0, 1.58, 0],
+      [-0.16, 1.40, 0.14],
+      [0.15, 1.46, -0.10],
+      [-0.18, 1.18, -0.14],
+      [0.14, 1.22, 0.16],
+    ];
+    let seed = 107;
+    const rng = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+
+    const leafGeo = new THREE.CircleGeometry(0.052, 6);
+    const leavesMesh = new THREE.InstancedMesh(leafGeo, leafMat, branches.length * 34);
+    let li = 0;
+    branches.forEach(([bx, by, bz]) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.24, 0),
+        new THREE.Vector3(bx * 0.45, by * 0.55, bz * 0.45),
+        new THREE.Vector3(bx, by, bz),
+      ]);
+      treeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.011, 6, false), M.woodDark));
+      for (let k = 0; k < 34; k++) {
+        const pt = curve.getPoint(0.32 + rng() * 0.68);
+        dummy.position.set(pt.x + (rng() - 0.5) * 0.28, pt.y + (rng() - 0.5) * 0.26, pt.z + (rng() - 0.5) * 0.28);
+        dummy.rotation.set(rng() * Math.PI, rng() * Math.PI, rng() * Math.PI);
+        const sc = 0.65 + rng() * 0.65;
+        dummy.scale.set(sc * 0.65, sc * 1.35, 1);
+        dummy.updateMatrix();
+        leavesMesh.setMatrixAt(li++, dummy.matrix);
+      }
+    });
+    leavesMesh.castShadow = true;
+    treeGroup.add(leavesMesh);
+    roomGroup.add(treeGroup);
+
+    // =========================================================================
+    // 10. BACK-LEFT CORNER: HANGING BLACK EGG CHAIR WITH BLUE LED ARCH + RGB BAR
+    // =========================================================================
+    const eggChair = new THREE.Group();
+    eggChair.position.set(-1.38, 0, -1.44);
+    eggChair.rotation.y = 0.66;
+
+    const eggBase = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.022, 12, 40), M.darkMetal);
+    eggBase.rotation.x = Math.PI / 2;
+    eggBase.position.y = 0.022;
+    eggChair.add(eggBase);
+
+    const poleCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.03, -0.44),
+      new THREE.Vector3(0, 0.72, -0.52),
+      new THREE.Vector3(0, 1.50, -0.44),
+      new THREE.Vector3(0, 1.90, -0.14),
+      new THREE.Vector3(0, 1.88, 0.05),
+    ]);
+    eggChair.add(new THREE.Mesh(new THREE.TubeGeometry(poleCurve, 26, 0.022, 10, false), M.darkMetal));
+
+    const eggChain = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 8), M.chrome);
+    eggChain.position.set(0, 1.76, 0.04);
+    eggChair.add(eggChain);
+
+    const basket = new THREE.Group();
+    basket.position.set(0, 0.98, 0.04);
+
+    // Teardrop outer frame
+    const rimPts = [];
+    for (let i = 0; i <= 36; i++) {
+      const t = (i / 36) * Math.PI * 2;
+      rimPts.push(new THREE.Vector3(Math.sin(t) * (0.44 - 0.10 * Math.cos(t)), Math.cos(t) * 0.60, 0.14 * Math.cos(t * 0.5)));
+    }
+    basket.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts, true), 42, 0.016, 8, true), M.darkMetal));
+
+    // Blue LED Strip along upper arch of Egg Chair (exact match to Photos 2-4!)
+    const ledPts = [];
+    for (let i = -9; i <= 9; i++) {
+      const t = (i / 18) * Math.PI * 0.74;
+      ledPts.push(new THREE.Vector3(Math.sin(t) * (0.45 - 0.10 * Math.cos(t)), Math.cos(t) * 0.61, 0.14 * Math.cos(t * 0.5) + 0.012));
+    }
+    basket.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ledPts), 22, 0.009, 8, false), M.rgbGlow));
+
+    // Open woven rattan wire ribs
+    for (let i = -4; i <= 4; i++) {
+      const ang = i * 0.26;
+      const pts = [];
+      for (let j = 0; j <= 12; j++) {
+        const th = (j / 12) * Math.PI;
+        pts.push(new THREE.Vector3(Math.sin(th) * Math.sin(ang) * 0.44, Math.cos(th) * 0.58, -Math.sin(th) * Math.cos(ang) * 0.40));
+      }
+      basket.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.007, 6, false), M.darkMetal));
+    }
+    for (let h = -0.34; h <= 0.34; h += 0.17) {
+      const r = Math.sqrt(Math.max(0.05, 1 - (h / 0.6) ** 2)) * 0.42;
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 6, 18, Math.PI * 1.15), M.darkMetal);
+      band.rotation.x = Math.PI / 2;
+      band.rotation.z = Math.PI * 0.92;
+      band.position.y = h;
+      basket.add(band);
+    }
+
+    // Cushions + cardboard box resting inside egg chair (Photo 4 right!)
+    const eggCush = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), M.clothGrey);
+    eggCush.scale.set(1.05, 0.5, 0.92);
+    eggCush.position.set(0, -0.34, -0.05);
+    const eggBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.22), new THREE.MeshStandardMaterial({ color: 0xd6cfc6, roughness: 0.85 }));
+    eggBox.position.set(0.02, -0.14, -0.04);
+    eggBox.rotation.y = 0.22;
+    basket.add(eggCush, eggBox);
+
+    eggChair.add(basket);
+    shadowify(eggChair);
+    roomGroup.add(eggChair);
+
+    // Tall Vertical RGB Light Tube behind Egg Chair (Photos 3 & 4!)
+    const rgbTube = new THREE.Group();
+    rgbTube.position.set(-1.86, 0, -1.78);
+    rgbTube.add(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.025, 14), M.darkMetal));
+    const rgbPole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.38, 12), M.rgbGlow);
+    rgbPole.position.y = 0.70;
+    rgbTube.add(rgbPole);
+    roomGroup.add(rgbTube);
+
+    // =========================================================================
+    // 11. WHITE SCANDINAVIAN DESK & EVERY ITEM ON + UNDER IT (Photos 2, 4, 5)
+    // =========================================================================
+    const deskGroup = new THREE.Group();
+    deskGroup.position.set(-1.53, 0, 0.34);
+
+    // Rounded White Tabletop (X depth 0.62m, Z width 1.24m, top at Y = 0.74m)
+    const deskTop = makeRoundedBox(0.62, 0.028, 1.24, 0.045, M.deskWhite);
+    deskTop.position.set(0, 0.712, 0);
+    deskGroup.add(deskTop);
+
+    // 4 Splayed Natural Oak Legs
+    [[-0.23, -0.52, -0.08, -0.10], [0.23, -0.52, 0.08, -0.10], [-0.23, 0.52, -0.08, 0.10], [0.23, 0.52, 0.08, 0.10]]
+      .forEach(([lx, lz, rx, rz]) => {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.015, 0.73, 12), M.wood);
+        leg.position.set(lx, 0.36, lz);
+        leg.rotation.set(rz, 0, -rx);
+        deskGroup.add(leg);
+      });
+
+    // Black Extended Desk Mat with crisp subtle geometric topographic stripes
+    const deskMatBase = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.004, 0.86), M.deskMat);
+    deskMatBase.position.set(0.07, 0.744, -0.04);
+    deskGroup.add(deskMatBase);
+    for (let i = 0; i < 6; i++) {
+      const contour = new THREE.Mesh(new THREE.TorusGeometry(0.08 + i * 0.032, 0.0012, 4, 24), M.deskMatLine);
+      contour.rotation.x = Math.PI / 2;
+      contour.scale.set(0.75, 1.5, 1);
+      contour.position.set(0.07, 0.7465, -0.04 + (i % 2 === 0 ? 0.08 : -0.10));
+      deskGroup.add(contour);
+    }
+
+    // Wooden Footrest Stool Under Desk (Photos 4 & 5!)
+    const footrest = new THREE.Group();
+    footrest.position.set(-0.04, 0, 0.06);
+    const frBoard = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.024, 0.42), M.wood);
+    frBoard.position.y = 0.14;
+    frBoard.rotation.z = -0.22;
+    footrest.add(frBoard);
+    [-0.19, 0.19].forEach((fz) => {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.026), M.wood);
+      side.position.set(0, 0.12, fz);
+      footrest.add(side);
+    });
+    deskGroup.add(footrest);
+
+    // Black Trash Bin Under Right End of Desk (Photo 5 bottom-right)
+    const trashBin = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.085, 0.27, 16), M.matteBlack);
+    trashBin.position.set(-0.06, 0.135, -0.54);
+    deskGroup.add(trashBin);
+
+    // Electric Glass Kettle on small clear bin Under Far-Left of Desk (Photos 4 & 5!)
+    const kettleGroup = new THREE.Group();
+    kettleGroup.position.set(-0.20, 0, 0.70);
+    const clearTray = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.24), M.glass);
+    clearTray.position.y = 0.045;
+    const kBase = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.03, 16), M.matteBlack);
+    kBase.position.y = 0.105;
+    const kGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.074, 0.18, 18), M.glass);
+    kGlass.position.y = 0.21;
+    const kLid = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.025, 16), M.matteBlack);
+    kLid.position.y = 0.31;
+    const kHandle = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.011, 8, 16, Math.PI), M.matteBlack);
+    kHandle.rotation.z = -Math.PI / 2;
+    kHandle.position.set(0.07, 0.21, 0);
+    kettleGroup.add(clearTray, kBase, kGlass, kLid, kHandle);
+    deskGroup.add(kettleGroup);
+
+    // --- 27" Samsung External Monitor on Articulated VESA Arm ---
+    const monGroup = new THREE.Group();
+    const armClamp = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.08), M.darkMetal);
+    armClamp.position.set(-0.28, 0.75, -0.32);
+    const armPole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.44, 12), M.darkMetal);
+    armPole.position.set(-0.26, 0.96, -0.32);
+    const armSeg = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.042, 0.30), M.darkMetal);
+    armSeg.position.set(-0.22, 1.16, -0.17);
+    monGroup.add(armClamp, armPole, armSeg);
+
+    const monBezel = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.365, 0.625), M.matteBlack);
+    monBezel.position.set(-0.18, 1.18, -0.05);
+    monGroup.add(monBezel);
+
+    const monScreenMat = new THREE.MeshStandardMaterial({
+      map: monTexture,
+      emissiveMap: monTexture,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.92,
+      roughness: 0.16,
+    });
+    const monScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.60, 0.34), monScreenMat);
+    monScreen.rotation.y = Math.PI / 2;
+    monScreen.position.set(-0.166, 1.18, -0.05);
+    monScreen.userData.interactive = 'monitor';
+    monGroup.add(monScreen);
+    deskGroup.add(monGroup);
+
+    // Helper: Sleek Glowing Laptop Builder
+    function buildLaptop(bodyMat, screenTex, widthZ = 0.32, depthX = 0.22) {
+      const g = new THREE.Group();
+      const base = makeRoundedBox(depthX, 0.012, widthZ, 0.01, bodyMat);
+      g.add(base);
+      const kb = new THREE.Mesh(new THREE.PlaneGeometry(widthZ * 0.86, depthX * 0.46), M.matteBlack);
+      kb.rotation.x = -Math.PI / 2;
+      kb.rotation.z = Math.PI / 2;
+      kb.position.set(-0.016, 0.016, 0);
+      const tp = new THREE.Mesh(new THREE.PlaneGeometry(widthZ * 0.34, depthX * 0.28), M.darkMetal);
+      tp.rotation.x = -Math.PI / 2;
+      tp.rotation.z = Math.PI / 2;
+      tp.position.set(0.064, 0.016, 0);
+      g.add(kb, tp);
+
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(-depthX / 2 + 0.008, 0.012, 0);
+      lidPivot.rotation.z = 0.30;
+      const lidBack = new THREE.Mesh(new THREE.BoxGeometry(0.007, depthX * 0.96, widthZ), bodyMat);
+      lidBack.position.set(0, depthX * 0.48, 0);
+      const screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(widthZ * 0.94, depthX * 0.88),
+        new THREE.MeshStandardMaterial({
+          map: screenTex,
+          emissiveMap: screenTex,
+          emissive: new THREE.Color(0xffffff),
+          emissiveIntensity: 0.85,
+          roughness: 0.14,
+        })
+      );
+      screen.rotation.y = Math.PI / 2;
+      screen.position.set(0.0045, depthX * 0.48, 0);
+      lidPivot.add(lidBack, screen);
+      g.add(lidPivot);
+      return g;
+    }
+
+    // 1. Primary Dark MacBook (center-right under monitor)
+    const macBook = buildLaptop(M.darkMetal, macTexture, 0.31, 0.22);
+    macBook.position.set(0.06, 0.746, -0.08);
+    deskGroup.add(macBook);
+
+    // 2. Left Silver/Grey Windows Laptop (angled slightly inward + white charging cord!)
+    const leftLaptop = buildLaptop(M.silverAlum, secondLapTexture, 0.34, 0.24);
+    leftLaptop.position.set(0.07, 0.746, 0.38);
+    leftLaptop.rotation.y = -0.22;
+    deskGroup.add(leftLaptop);
+    // White charging wire draping off front-left edge (Photos 4 & 5)
+    const whiteCord = new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.06, 0.752, 0.54),
+          new THREE.Vector3(0.24, 0.750, 0.50),
+          new THREE.Vector3(0.32, 0.68, 0.46),
+        ]),
+        12, 0.003, 6, false
+      ),
+      M.trimWhite
+    );
+    deskGroup.add(whiteCord);
+
+    // 3. Desk Props: Cylindrical Speaker, Wireless Gamepad, Yellow Notebook, AirPods, Night Orb, Mouse, 2 Mugs!
+    const speaker = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.085, 16), M.matteBlack);
+    speaker.position.set(-0.15, 0.785, 0.18);
+    deskGroup.add(speaker);
+
+    // Wireless Gamepad under monitor (Photo 4!)
+    const gamepad = new THREE.Group();
+    gamepad.position.set(-0.14, 0.76, 0.04);
+    gamepad.rotation.y = 0.15;
+    gamepad.add(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.028, 0.135), M.matteBlack));
+    [-0.055, 0.055].forEach((gz) => {
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.065, 10), M.matteBlack);
+      grip.rotation.z = Math.PI / 2;
+      grip.position.set(0.03, -0.005, gz);
+      gamepad.add(grip);
+    });
+    deskGroup.add(gamepad);
+
+    // Open yellow/cream pocket notebook + white AirPods case (Photos 4 & 5)
+    const notebook = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.145), M.notebook);
+    notebook.position.set(0.17, 0.755, 0.16);
+    notebook.rotation.y = 0.12;
+    const airpods = makeRoundedBox(0.044, 0.022, 0.056, 0.01, M.trimWhite);
+    airpods.position.set(0.19, 0.747, 0.27);
+    deskGroup.add(notebook, airpods);
+
+    // Small glowing translucent night-orb behind right of MacBook (Photo 5)
+    const nightOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.038, 16, 14),
+      new THREE.MeshStandardMaterial({ color: 0xf0ebe4, emissive: new THREE.Color(0x9b88ff), emissiveIntensity: 0.45, roughness: 0.2 })
+    );
+    nightOrb.position.set(-0.14, 0.78, -0.26);
+    deskGroup.add(nightOrb);
+
+    // Ergonomic Black Mouse
+    const mouse = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 12), M.matteBlack);
+    mouse.scale.set(1.4, 0.65, 0.92);
+    mouse.position.set(0.11, 0.76, -0.34);
+    deskGroup.add(mouse);
+
+    // Clear Glass Mug with Dark Tea + White Ceramic Mug at far right (Photos 4 & 5!)
+    const glassMug = new THREE.Group();
+    glassMug.position.set(0.08, 0.746, -0.47);
+    const gmBody = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.031, 0.084, 16), M.glass);
+    gmBody.position.y = 0.042;
+    const gmTea = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.028, 0.048, 14), M.teaLiquid);
+    gmTea.position.y = 0.028;
+    const gmHandle = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.005, 6, 12, Math.PI), M.glass);
+    gmHandle.rotation.z = -Math.PI / 2;
+    gmHandle.position.set(0.034, 0.044, 0);
+    glassMug.add(gmBody, gmTea, gmHandle);
+
+    const whiteMug = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.033, 0.088, 16), M.trimWhite);
+    whiteMug.position.set(-0.04, 0.79, -0.51);
+    deskGroup.add(glassMug, whiteMug);
+
+    // 4. Black Scissor Boom Arm & Gold/Black Condenser Microphone (clamped front-right — Photos 4 & 5!)
+    const micGroup = new THREE.Group();
+    micGroup.position.set(0.24, 0.74, -0.56);
+    micGroup.rotation.y = -0.12;
+    const micClamp = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.085, 0.055), M.darkMetal);
+    const clampScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 8), M.silverAlum);
+    clampScrew.position.set(0.025, -0.05, 0);
+    micGroup.add(micClamp, clampScrew);
+
+    // Scissor arm lower & upper twin struts
+    [-0.012, 0.012].forEach((off) => {
+      const low = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.42, 0.010), M.darkMetal);
+      low.position.set(-0.03, 0.21, 0.05 + off);
+      low.rotation.x = 0.34;
+      const hi = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.42, 0.010), M.darkMetal);
+      hi.position.set(-0.08, 0.26, 0.28 + off);
+      hi.rotation.x = 1.18;
+      hi.rotation.z = 0.22;
+      micGroup.add(low, hi);
+    });
+
+    const micHead = new THREE.Group();
+    micHead.position.set(-0.11, 0.16, 0.45);
+    micHead.rotation.z = -0.22;
+    micHead.add(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.020, 0.10, 14), M.matteBlack));
+    const micGold = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.022, 0.065, 14), M.gold);
+    micGold.position.y = 0.068;
+    micHead.add(micGold);
+    micGroup.add(micHead);
+    deskGroup.add(micGroup);
+
+    shadowify(deskGroup);
+    roomGroup.add(deskGroup);
+
+    // Tangled Black Cables between Wall Power Strip & Desk (Photos 2 & 5!)
+    [
+      [new THREE.Vector3(-2.06, 0.98, 0.98), new THREE.Vector3(-1.90, 0.64, 0.96), new THREE.Vector3(-1.66, 0.72, 0.80)],
+      [new THREE.Vector3(-2.06, 0.93, 0.98), new THREE.Vector3(-1.94, 0.40, 1.04), new THREE.Vector3(-1.58, 0.16, 1.00)],
+      [new THREE.Vector3(-1.74, 0.72, 0.56), new THREE.Vector3(-1.78, 0.42, 0.22), new THREE.Vector3(-1.76, 0.14, -0.18)],
+    ].forEach((pts) => {
+      const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0055, 6, false), M.matteBlack);
+      roomGroup.add(wire);
+    });
+
+    // =========================================================================
+    // 12. INTERACTIVE SQUARE LED RING LIGHT ON FLOOR TRIPOD STAND (CLICKABLE!)
+    // =========================================================================
+    const standLightGroup = new THREE.Group();
+    standLightGroup.position.set(-1.30, 0, 1.12);
+    standLightGroup.rotation.y = 0.92;
+
+    // 3 Tripod legs + center pole
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3;
+      const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.008, 0.58, 8), M.darkMetal);
+      tLeg.position.set(Math.cos(a) * 0.16, 0.22, Math.sin(a) * 0.16);
+      tLeg.rotation.z = -Math.cos(a) * 0.56;
+      tLeg.rotation.x = Math.sin(a) * 0.56;
+      standLightGroup.add(tLeg);
+    }
+    const standPole = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 1.12, 10), M.darkMetal);
+    standPole.position.y = 0.68;
+    standLightGroup.add(standPole);
+
+    // Square Ring Light Head (centered at y = 1.26, exact match to Photos 2-5!)
+    const ringHead = new THREE.Group();
+    ringHead.position.y = 1.26;
+    const rw = 0.36, rh = 0.31, th = 0.038;
+    const addRingBar = (w, h, d, x, y, z, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      ringHead.add(m);
+    };
+    // Dark back bezel
+    addRingBar(0.022, th, rw, -0.009, rh / 2, 0, M.darkMetal);
+    addRingBar(0.022, th, rw, -0.009, -rh / 2, 0, M.darkMetal);
+    addRingBar(0.022, rh, th, -0.009, 0, -rw / 2 + th / 2, M.darkMetal);
+    addRingBar(0.022, rh, th, -0.009, 0, rw / 2 - th / 2, M.darkMetal);
+    // Glowing white LED front diffuser facing +X
+    addRingBar(0.012, th * 0.86, rw - 0.006, 0.008, rh / 2, 0, M.ringGlow);
+    addRingBar(0.012, th * 0.86, rw - 0.006, 0.008, -rh / 2, 0, M.ringGlow);
+    addRingBar(0.012, rh - 0.006, th * 0.86, 0.008, 0, -rw / 2 + th / 2, M.ringGlow);
+    addRingBar(0.012, rh - 0.006, th * 0.86, 0.008, 0, rw / 2 - th / 2, M.ringGlow);
+    // Center horizontal bracket + phone clamp inside the square ring (Photos 4 & 5!)
+    const bracketBar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.024, rw - 0.06), M.darkMetal);
+    const phoneHolderClamp = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.088, 0.038), M.darkMetal);
+    ringHead.add(bracketBar, phoneHolderClamp);
+
+    // Smartphone mounted inside the ring light clamp (glowing REC screen!)
+    const mountedPhone = new THREE.Group();
+    mountedPhone.position.set(0.016, 0, 0);
+    mountedPhone.add(new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.145, 0.072), M.darkMetal));
+    const pScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.066, 0.135),
+      new THREE.MeshStandardMaterial({
+        map: phoneRecTexture,
+        emissiveMap: phoneRecTexture,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.85,
+        roughness: 0.15,
+      })
+    );
+    pScreen.rotation.y = Math.PI / 2;
+    pScreen.position.x = 0.0055;
+    mountedPhone.add(pScreen);
+    ringHead.add(mountedPhone);
+
+    standLightGroup.add(ringHead);
+
+    // Shadowify visible parts first so hitbox never casts a shadow!
+    shadowify(standLightGroup);
+
+    // Generous Invisible Hitbox for Effortless Clicking in First-Person & Cursor Modes
+    const lightHitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 1.56, 0.52),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    lightHitbox.position.set(0, 0.82, 0);
+    lightHitbox.castShadow = false;
+    lightHitbox.receiveShadow = false;
+    standLightGroup.add(lightHitbox);
+
+    // Tag all meshes of the stand light as interactive
+    standLightGroup.traverse((c) => {
+      if (c.isMesh) c.userData.interactive = 'stand_light';
+    });
+
+    roomGroup.add(standLightGroup);
+
+    // =========================================================================
+    // 13. ERGONOMIC BLACK MESH OFFICE CHAIR (Chrome 5-Star Base + Headrest)
+    // =========================================================================
+    const officeChair = new THREE.Group();
+    officeChair.position.set(-0.52, 0, -0.06);
+    officeChair.rotation.y = -0.38;
+
+    for (let i = 0; i < 5; i++) {
+      const a = (i * Math.PI * 2) / 5;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.022, 0.026), M.chrome);
+      arm.position.set(Math.cos(a) * 0.15, 0.065, Math.sin(a) * 0.15);
+      arm.rotation.y = -a;
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.026, 12), M.matteBlack);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(Math.cos(a) * 0.29, 0.025, Math.sin(a) * 0.29);
+      officeChair.add(arm, wheel);
+    }
+    const gasLift = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 0.38, 14), M.chrome);
+    gasLift.position.y = 0.25;
+    officeChair.add(gasLift);
+
+    const chairSeat = makeRoundedBox(0.48, 0.075, 0.48, 0.06, M.matteBlack);
+    chairSeat.position.y = 0.43;
+    officeChair.add(chairSeat);
+
+    const meshBackMat = new THREE.MeshStandardMaterial({ color: 0x151822, roughness: 0.85, transparent: true, opacity: 0.86 });
+    const chairBack = makeRoundedBox(0.04, 0.52, 0.44, 0.02, meshBackMat);
+    chairBack.position.set(0.22, 0.50, 0);
+    chairBack.rotation.z = -0.14;
+    const headPost = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.14, 0.05), M.darkMetal);
+    headPost.position.set(0.28, 1.05, 0);
+    const headrest = makeRoundedBox(0.06, 0.13, 0.26, 0.025, M.matteBlack);
+    headrest.position.set(0.25, 1.10, 0);
+    officeChair.add(chairBack, headPost, headrest);
+
+    [-0.25, 0.25].forEach((az) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.20, 0.03), M.darkMetal);
+      post.position.set(0.02, 0.56, az);
+      const pad = makeRoundedBox(0.26, 0.028, 0.075, 0.02, M.matteBlack);
+      pad.position.set(-0.02, 0.66, az);
+      officeChair.add(post, pad);
+    });
+
+    shadowify(officeChair);
+    roomGroup.add(officeChair);
+
+    // =========================================================================
+    // 14. LIGHTING SYSTEM (STAND LIGHT + SCONCES + RGB + SCREENS + DAY/NIGHT)
+    // =========================================================================
+    // Ambient / Hemisphere Fill (animates between Night & Day!)
+    const hemiLight = new THREE.HemisphereLight(0xbec8ff, 0x1e1928, 0.34);
+    scene.add(hemiLight);
+
+    // Sun / Daylight Directional Light streaming from balcony window into the room (active in Day mode)
+    const sunLight = new THREE.DirectionalLight(0xfff8eb, 0.0);
+    sunLight.position.set(-0.35, 2.38, -2.02);
+    sunLight.target.position.set(0.15, 0.25, 0.85);
+    scene.add(sunLight.target);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 0.2;
+    sunLight.shadow.camera.far = 9.5;
+    sunLight.shadow.camera.left = -3.2;
+    sunLight.shadow.camera.right = 3.2;
+    sunLight.shadow.camera.top = 3.0;
+    sunLight.shadow.camera.bottom = -2.2;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Soft Daylight Window Bounce Fill (active in Day mode so curtains & room glow with morning sun)
+    const windowDayFill = new THREE.PointLight(0xeef6ff, 0.0, 7.5, 1.25);
+    windowDayFill.position.set(-0.25, 1.75, -1.75);
+    scene.add(windowDayFill);
+
+    // Soft Ceiling Fill (gentle at night, brighter in day)
+    const ceilingLight = new THREE.PointLight(0xedf2ff, 0.42, 7.5, 1.5);
+    ceilingLight.position.set(0, 2.78, 0.15);
+    scene.add(ceilingLight);
+
+    // *** CLICKABLE STAND LED LIGHT (REAL LIGHTS THAT DRAMATICALLY LIGHT THE SCENE!) ***
+    const standSpot = new THREE.SpotLight(0xfff6ea, 6.2, 6.5, Math.PI / 2.2, 0.62, 1.25);
+    standSpot.position.set(-1.24, 1.26, 1.07);
+    standSpot.castShadow = true;
+    standSpot.shadow.mapSize.set(1024, 1024);
+    standSpot.shadow.bias = -0.0006;
+    const standSpotTarget = new THREE.Object3D();
+    standSpotTarget.position.set(-0.35, 0.92, -0.05);
+    scene.add(standSpotTarget);
+    standSpot.target = standSpotTarget;
+    scene.add(standSpot);
+
+    // Near bounce fill from the square LED panel so the desk, laptops & column visibly glow when ON!
+    const standBounce = new THREE.PointLight(0xfff6e8, 2.6, 3.8, 1.45);
+    standBounce.position.set(-1.12, 1.28, 0.98);
+    scene.add(standBounce);
+
+    // Two Warm Circular Wall Sconces (Right Sofa Wall)
+    const sconceL1 = new THREE.PointLight(0xffb446, 2.4, 4.8, 1.55);
+    sconceL1.position.set(1.88, 1.90, -0.42);
+    const sconceL2 = new THREE.PointLight(0xffb446, 2.4, 4.8, 1.55);
+    sconceL2.position.set(1.88, 1.90, 1.18);
+    scene.add(sconceL1, sconceL2);
+
+    // Deep Blue / Violet RGB Corner Ambient Lights (Curtains, Egg Chair, White Tree — Photos 1-3!)
+    const rgbLeft = new THREE.PointLight(0x3b38ff, 4.8, 5.6, 1.35);
+    rgbLeft.position.set(-1.38, 1.42, -1.78);
+    const rgbRight = new THREE.PointLight(0x5236ff, 3.4, 4.8, 1.45);
+    rgbRight.position.set(1.28, 1.48, -1.85);
+    scene.add(rgbLeft, rgbRight);
+
+    // Monitor & Laptop Screen Glow Light (casts real subtle colored light on the desk!)
+    const screenGlowLight = new THREE.PointLight(0x6daeff, 0.95, 2.1, 1.7);
+    screenGlowLight.position.set(-1.42, 1.05, 0.30);
+    scene.add(screenGlowLight);
+
+    // =========================================================================
+    // 15. PROCEDURAL WEB AUDIO SWITCH CLICK (ZERO EXTERNAL AUDIO FILES!)
+    // =========================================================================
+    let audioCtx = null;
+    function playSwitchClick(isOn) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isOn ? 780 : 520, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(isOn ? 1180 : 280, audioCtx.currentTime + 0.045);
+        gain.gain.setValueAtTime(0.11, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.055);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.06);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 16. INTERACTIVE STATE: STAND LIGHT, DAY/NIGHT, VIDEOS VIEW, TOAST
+    // =========================================================================
+    let standLightOn = true;
+    let isDayMode = false;
+    let dayFactor = 0; // smoothly interpolates 0 (Night) -> 1 (Day)
+    let videoViewActive = false;
+    let videoSubMode = 'phone_stand';
+    let videoStartTime = 0;
+
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function toggleStandLight() {
+      standLightOn = !standLightOn;
+      playSwitchClick(standLightOn);
+      document.getElementById('lbl-light').textContent = `Stand Light: ${standLightOn ? 'ON' : 'OFF'}`;
+      document.getElementById('dot-light').className = standLightOn ? 'dot warm' : 'dot off';
+      document.getElementById('pill-light').classList.toggle('active', standLightOn);
+      showToast(standLightOn ? 'Stand LED Light switched ON' : 'Stand LED Light switched OFF');
+    }
+
+    function toggleDayNight() {
+      isDayMode = !isDayMode;
+      document.getElementById('lbl-time').textContent = isDayMode ? 'Mode: Day (N)' : 'Mode: Night (N)';
+      document.getElementById('dot-time').className = isDayMode ? 'dot warm' : 'dot night';
+      document.getElementById('pill-time').classList.toggle('active', isDayMode);
+      showToast(isDayMode ? 'Switched to Day Mode' : 'Switched to Night Mode');
+    }
+
+    function nextMonitorVideo() {
+      activeVideoIdx = (activeVideoIdx + 1) % VIDEO_CHANNELS.length;
+      drawMonitorScreen(performance.now() * 0.001);
+      showToast(`Monitor: ${VIDEO_CHANNELS[activeVideoIdx].title}`);
+    }
+
+    // =========================================================================
+    // 17. FIRST-PERSON WALK CONTROLS + POINTER LOCK + SLIDING COLLISION
+    // =========================================================================
+    const EYE_HEIGHT = 1.60;
+    const PLAYER_RADIUS = 0.28;
+    const MOVE_SPEED = 2.35;
+
+    const player = {
+      pos: new THREE.Vector3(0.18, EYE_HEIGHT, 1.78),
+      yaw: 0.42,   // facing diagonally left-forward toward desk, curtains & sofa
+      pitch: -0.14,
+      bobPhase: 0,
+    };
+
+    // Room boundaries & furniture XZ AABBs: { minX, maxX, minZ, maxZ }
+    const ROOM_BOUNDS = { minX: -2.10, maxX: 2.10, minZ: -2.22, maxZ: 2.35 };
+    const COLLIDERS = [
+      // Protruding structural column on left wall
+      { minX: -2.10, maxX: -1.85, minZ: -0.35, maxZ: 0.87 },
+      // White Scandinavian Desk (with monitor/laptops/mic)
+      { minX: -1.86, maxX: -1.16, minZ: -0.30, maxZ: 0.98 },
+      // Square LED Ring Light Tripod Stand
+      { minX: -1.52, maxX: -1.06, minZ: 0.95, maxZ: 1.32 },
+      // Standing Pedestal Fan
+      { minX: -1.94, maxX: -1.42, minZ: 1.40, maxZ: 1.86 },
+      // Hanging Egg Chair (back-left)
+      { minX: -1.92, maxX: -0.86, minZ: -2.02, maxZ: -0.92 },
+      // Long Beige Sofa along Right Wall
+      { minX: 1.08, maxX: 2.10, minZ: -0.82, maxZ: 2.25 },
+      // Back-Right Side Table + White Tree
+      { minX: 0.84, maxX: 2.10, minZ: -2.25, maxZ: -1.56 },
+      // Office Chair
+      { minX: -0.84, maxX: -0.20, minZ: -0.38, maxZ: 0.26 },
+    ];
+
+    function resolveCollisions(pos) {
+      // Keep inside room walls
+      pos.x = THREE.MathUtils.clamp(pos.x, ROOM_BOUNDS.minX + PLAYER_RADIUS, ROOM_BOUNDS.maxX - PLAYER_RADIUS);
+      pos.z = THREE.MathUtils.clamp(pos.z, ROOM_BOUNDS.minZ + PLAYER_RADIUS, ROOM_BOUNDS.maxZ - PLAYER_RADIUS);
+
+      // Circle vs AABB push-out for smooth wall & desk sliding
+      for (let pass = 0; pass < 2; pass++) {
+        for (const box of COLLIDERS) {
+          const cx = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);
+          const cz = THREE.MathUtils.clamp(pos.z, box.minZ, box.maxZ);
+          const dx = pos.x - cx;
+          const dz = pos.z - cz;
+          const distSq = dx * dx + dz * dz;
+
+          if (distSq < PLAYER_RADIUS * PLAYER_RADIUS) {
+            if (distSq > 1e-6) {
+              const dist = Math.sqrt(distSq);
+              const overlap = PLAYER_RADIUS - dist;
+              pos.x += (dx / dist) * overlap;
+              pos.z += (dz / dist) * overlap;
+            } else {
+              // Inside box center fallback: push along nearest face
+              const dl = Math.abs(pos.x - box.minX);
+              const dr = Math.abs(box.maxX - pos.x);
+              const dt = Math.abs(pos.z - box.minZ);
+              const db = Math.abs(box.maxZ - pos.z);
+              const m = Math.min(dl, dr, dt, db);
+              if (m === dl) pos.x = box.minX - PLAYER_RADIUS;
+              else if (m === dr) pos.x = box.maxX + PLAYER_RADIUS;
+              else if (m === dt) pos.z = box.minZ - PLAYER_RADIUS;
+              else pos.z = box.maxZ + PLAYER_RADIUS;
+            }
+          }
+        }
+      }
+    }
+
+    const keys = { w: false, a: false, s: false, d: false };
+    let isPointerLocked = false;
+
+    const crosshairEl = document.getElementById('crosshair');
+    const lockBannerEl = document.getElementById('lock-banner');
+
+    function syncWalkUI() {
+      const showCross = isPointerLocked && !videoViewActive;
+      crosshairEl.classList.toggle('visible', showCross);
+      lockBannerEl.classList.toggle('hidden', isPointerLocked || videoViewActive);
+    }
+
+    document.addEventListener('pointerlockchange', () => {
+      isPointerLocked = document.pointerLockElement === renderer.domElement;
+      syncWalkUI();
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isPointerLocked || videoViewActive) return;
+      const sens = 0.0021;
+      player.yaw -= e.movementX * sens;
+      player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * sens, -1.42, 1.42);
+    });
+
+    // Raycaster for Stand Light & Monitor Interactions (works in BOTH Pointer Lock & Free Cursor!)
+    const raycaster = new THREE.Raycaster();
+    const ndcCenter = new THREE.Vector2(0, 0);
+    const ndcMouse = new THREE.Vector2();
+
+    function raycastInteractive(ndc) {
+      raycaster.setFromCamera(ndc, camera);
+      const targets = [standLightGroup, monScreen];
+      const hits = raycaster.intersectObjects(targets, true);
+      if (!hits.length || hits[0].distance > 5.5) return null;
+      return hits[0].object.userData.interactive || null;
+    }
+
+    // Hover cursor feedback when unlocked
+    renderer.domElement.addEventListener('mousemove', (e) => {
+      if (isPointerLocked) return;
+      ndcMouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      ndcMouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      renderer.domElement.style.cursor = raycastInteractive(ndcMouse) ? 'pointer' : 'grab';
+    });
+
+    // Click handler: click stand light to toggle ON/OFF, click monitor to switch video, or click scene to lock pointer
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+
+      if (isPointerLocked && !videoViewActive) {
+        const hit = raycastInteractive(ndcCenter);
+        if (hit === 'stand_light') toggleStandLight();
+        else if (hit === 'monitor') nextMonitorVideo();
+        return;
+      }
+
+      // Free cursor click: check interactive objects directly!
+      ndcMouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      ndcMouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      const hit = raycastInteractive(ndcMouse);
+      if (hit === 'stand_light') {
+        toggleStandLight();
+        return;
+      }
+      if (hit === 'monitor') {
+        nextMonitorVideo();
+        return;
+      }
+
+      // Otherwise engage First-Person Pointer Lock (if in Walk mode)
+      if (!videoViewActive) {
+        renderer.domElement.requestPointerLock();
+      }
+    });
+
+    lockBannerEl.addEventListener('click', () => {
+      if (!videoViewActive) renderer.domElement.requestPointerLock();
+    });
+
+    // =========================================================================
+    // 18. VIDEOS VIEW CONTROLLER (PHONE CAM / TOP-OF-MONITOR / MONITOR / ORBIT)
+    // =========================================================================
+    const videoViewUI = document.getElementById('video-view-ui');
+    const videoDock = document.getElementById('video-dock');
+    const vfBox = document.getElementById('vf-box');
+    const recLabel = document.getElementById('rec-label');
+    const recTimer = document.getElementById('rec-timer');
+
+    function setVideoView(active, mode = videoSubMode) {
+      videoViewActive = active;
+      videoSubMode = mode;
+
+      if (active) {
+        if (document.pointerLockElement) document.exitPointerLock();
+        videoStartTime = performance.now();
+        // If user switches to monitor_videos while on home grid, start playing video #1!
+        if (mode === 'monitor_videos' && activeVideoIdx === 0) {
+          activeVideoIdx = 1;
+          drawMonitorScreen(performance.now() * 0.001);
+        }
+      }
+
+      videoViewUI.classList.toggle('visible', active);
+      videoDock.classList.toggle('visible', active);
+      document.getElementById('pill-video').classList.toggle('rec-active', active);
+      document.getElementById('dot-video').className = active ? 'dot rec' : 'dot off';
+      document.getElementById('lbl-video').textContent = active ? 'Exit Videos View (V)' : 'Videos View (V)';
+
+      // Hide viewfinder frame during monitor close-up / pan if desired
+      vfBox.classList.toggle('no-frame', mode === 'monitor_videos' || mode === 'cinematic_orbit');
+
+      const labels = {
+        phone_stand: 'REC 4K 60fps · PHONE ON RING LIGHT',
+        phone_monitor: 'REC 4K 60fps · STUDIO TOP-OF-MONITOR CAM',
+        monitor_videos: 'MONITOR VIDEOS FEED',
+        cinematic_orbit: 'CINEMATIC ROOM PAN',
+      };
+      recLabel.textContent = labels[mode] || 'REC 4K';
+
+      document.querySelectorAll('#video-dock [data-vmode]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.vmode === mode);
+      });
+
+      // Hide ring-light phone mesh only when looking straight out of its lens
+      mountedPhone.visible = !(active && mode === 'phone_stand');
+      syncWalkUI();
+    }
+
+    function updateVideoViewCamera(t) {
+      const targetPos = new THREE.Vector3();
+      const lookAt = new THREE.Vector3();
+      let targetFov = 54;
+
+      if (videoSubMode === 'phone_stand') {
+        // Exact POV from just in front of the phone inside the square ring light stand!
+        targetPos.set(-1.22, 1.26, 1.02);
+        lookAt.set(1.45, 1.02, -0.45);
+        targetFov = 56;
+      } else if (videoSubMode === 'phone_monitor') {
+        // Optimal Studio Camera POV directly above the 27" monitor!
+        targetPos.set(-1.58, 1.44, 0.30);
+        lookAt.set(1.65, 1.08, -0.18);
+        targetFov = 54;
+      } else if (videoSubMode === 'monitor_videos') {
+        // Crisp close-up right in front of the glowing 27" YouTube / Videos monitor!
+        targetPos.set(-0.92, 1.18, 0.29);
+        lookAt.set(-1.70, 1.18, 0.29);
+        targetFov = 46;
+      } else {
+        // Smooth Cinematic Room Showcase Pan (inside the room!)
+        const ang = t * 0.24;
+        targetPos.set(Math.sin(ang) * 1.15, 1.65 + Math.sin(ang * 2) * 0.14, 0.45 + Math.cos(ang) * 1.25);
+        lookAt.set(-0.65, 1.02, -0.15);
+        targetFov = 55;
+      }
+
+      camera.position.lerp(targetPos, 0.08);
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.08);
+      camera.updateProjectionMatrix();
+      camera.lookAt(lookAt);
+
+      // Update live REC timecode
+      const elapsed = Math.floor((performance.now() - videoStartTime) / 1000);
+      const hh = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+      const ss = String(elapsed % 60).padStart(2, '0');
+      recTimer.textContent = `${hh}:${mm}:${ss}`;
+    }
+
+    // =========================================================================
+    // 19. KEYBOARD & UI BUTTON BINDINGS
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') keys.w = true;
+      if (k === 's' || e.key === 'ArrowDown') keys.s = true;
+      if (k === 'a' || e.key === 'ArrowLeft') keys.a = true;
+      if (k === 'd' || e.key === 'ArrowRight') keys.d = true;
+
+      // Moving with WASD automatically exits Videos View into Walk Mode!
+      if ((k === 'w' || k === 'a' || k === 's' || k === 'd') && videoViewActive) {
+        setVideoView(false);
+        showToast('Returned to First-Person Walk Mode');
+      }
+
+      if (k === 'n' && !e.repeat) toggleDayNight();
+      if (k === 'v' && !e.repeat) {
+        setVideoView(!videoViewActive);
+        showToast(videoViewActive ? 'Videos View ON (Press V or WASD to walk)' : 'First-Person Walk Mode');
+      }
+      if (k === 'm' && !e.repeat) nextMonitorVideo();
+      if (k === 'h' && !e.repeat) {
+        document.getElementById('help-overlay').classList.toggle('collapsed');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') keys.w = false;
+      if (k === 's' || e.key === 'ArrowDown') keys.s = false;
+      if (k === 'a' || e.key === 'ArrowLeft') keys.a = false;
+      if (k === 'd' || e.key === 'ArrowRight') keys.d = false;
+    });
+
+    document.getElementById('pill-light').addEventListener('click', toggleStandLight);
+    document.getElementById('pill-time').addEventListener('click', toggleDayNight);
+    document.getElementById('pill-video').addEventListener('click', () => setVideoView(!videoViewActive));
+    document.getElementById('pill-help').addEventListener('click', () => {
+      document.getElementById('help-overlay').classList.toggle('collapsed');
+    });
+
+    document.querySelectorAll('#video-dock [data-vmode]').forEach((btn) => {
+      btn.addEventListener('click', () => setVideoView(true, btn.dataset.vmode));
+    });
+    document.querySelectorAll('#video-dock [data-ratio]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#video-dock [data-ratio]').forEach((b) => b.classList.toggle('active', b === btn));
+        vfBox.classList.toggle('vertical', btn.dataset.ratio === '9:16');
+      });
+    });
+    document.getElementById('vd-next-video').addEventListener('click', nextMonitorVideo);
+    document.getElementById('vd-exit').addEventListener('click', () => setVideoView(false));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 20. MAIN RENDER & SIMULATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const forward = new THREE.Vector3();
+    const right = new THREE.Vector3();
+    const moveVec = new THREE.Vector3();
+    const nightBg = new THREE.Color(0x090b15);
+    const dayBg = new THREE.Color(0xdbeafe);
+    const nightSky = new THREE.Color(0x0b1026);
+    const daySky = new THREE.Color(0x8ec5ff);
+    let lastMonitorDraw = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // 1. Live animated monitor video canvas (~18 fps for crisp smooth motion with tiny CPU cost)
+      if (elapsed - lastMonitorDraw > 0.055) {
+        drawMonitorScreen(elapsed);
+        lastMonitorDraw = elapsed;
+      }
+
+      // 2. Smooth Day / Night lighting transition
+      const targetDay = isDayMode ? 1 : 0;
+      dayFactor = THREE.MathUtils.lerp(dayFactor, targetDay, 1 - Math.exp(-dt * 4.5));
+
+      scene.background.lerpColors(nightBg, dayBg, dayFactor);
+      M.windowSky.color.lerpColors(nightSky, daySky, dayFactor);
+      scene.environmentIntensity = THREE.MathUtils.lerp(0.24, 0.72, dayFactor);
+
+      hemiLight.intensity = THREE.MathUtils.lerp(0.32, 1.45, dayFactor);
+      sunLight.intensity = THREE.MathUtils.lerp(0.0, 2.45, dayFactor);
+      windowDayFill.intensity = THREE.MathUtils.lerp(0.0, 3.6, dayFactor);
+      ceilingLight.intensity = THREE.MathUtils.lerp(0.38, 1.05, dayFactor);
+
+      // Warm sconces & blue RGB stay vivid at night, softer in bright daylight
+      const nightMood = THREE.MathUtils.lerp(1.0, 0.28, dayFactor);
+      sconceL1.intensity = 2.4 * nightMood;
+      sconceL2.intensity = 2.4 * nightMood;
+      M.sconceGlow.emissiveIntensity = THREE.MathUtils.lerp(2.8, 0.9, dayFactor);
+
+      rgbLeft.intensity = 4.8 * nightMood;
+      rgbRight.intensity = 3.4 * nightMood;
+      M.rgbGlow.emissiveIntensity = THREE.MathUtils.lerp(3.4, 1.1, dayFactor);
+
+      // Stand LED Light smooth switch ON / OFF (actually lights the scene!)
+      const targetStandSpot = standLightOn ? THREE.MathUtils.lerp(6.4, 3.2, dayFactor) : 0;
+      const targetStandBounce = standLightOn ? THREE.MathUtils.lerp(2.7, 1.2, dayFactor) : 0;
+      const targetRingEmissive = standLightOn ? 3.8 : 0.04;
+      standSpot.intensity = THREE.MathUtils.lerp(standSpot.intensity, targetStandSpot, 1 - Math.exp(-dt * 14));
+      standBounce.intensity = THREE.MathUtils.lerp(standBounce.intensity, targetStandBounce, 1 - Math.exp(-dt * 14));
+      M.ringGlow.emissiveIntensity = THREE.MathUtils.lerp(M.ringGlow.emissiveIntensity, targetRingEmissive, 1 - Math.exp(-dt * 14));
+      M.ringGlow.color.setHex(standLightOn ? 0xffffff : 0x5c606e);
+
+      // Subtle living pulse on monitor glow light
+      screenGlowLight.intensity = 0.92 + Math.sin(elapsed * 2.5) * 0.08;
+
+      // 3. Camera Update: First-Person Walk OR Videos View
+      if (videoViewActive) {
+        updateVideoViewCamera(elapsed);
+      } else {
+        // Compute horizontal move vector from yaw
+        forward.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+        right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+        moveVec.set(0, 0, 0);
+        if (keys.w) moveVec.add(forward);
+        if (keys.s) moveVec.sub(forward);
+        if (keys.d) moveVec.add(right);
+        if (keys.a) moveVec.sub(right);
+
+        let isMoving = false;
+        if (moveVec.lengthSq() > 0) {
+          isMoving = true;
+          moveVec.normalize().multiplyScalar(MOVE_SPEED * dt);
+          player.pos.x += moveVec.x;
+          player.pos.z += moveVec.z;
+          resolveCollisions(player.pos);
+          player.bobPhase += dt * 9.5;
+        }
+
+        const bobY = isMoving ? Math.sin(player.bobPhase) * 0.022 : 0;
+        camera.position.set(player.pos.x, EYE_HEIGHT + bobY, player.pos.z);
+        camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+        if (Math.abs(camera.fov - 62) > 0.1) {
+          camera.fov = THREE.MathUtils.lerp(camera.fov, 62, 0.14);
+          camera.updateProjectionMatrix();
+        }
+
+        // Crosshair hover highlight when aiming at the stand light or monitor in Pointer Lock
+        if (isPointerLocked) {
+          const hit = raycastInteractive(ndcCenter);
+          crosshairEl.classList.toggle('hovering', Boolean(hit));
+          if (hit === 'stand_light') {
+            document.getElementById('interact-hint').textContent =
+              `Click to switch Stand Light ${standLightOn ? 'OFF' : 'ON'}`;
+          } else if (hit === 'monitor') {
+            document.getElementById('interact-hint').textContent =
+              'Click Monitor to switch Video (M)';
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    syncWalkUI();
+    animate();
+  </script>
+</body>
+</html>
