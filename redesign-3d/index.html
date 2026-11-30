@@ -56,14 +56,14 @@
     </div>
 
     <!-- Before / After Switcher -->
-    <div class="mode-switcher" role="tablist" aria-label="المقارنة بين الوضع الحالي والتصميم المقترح">
-      <button class="mode-btn active" data-mode="after">
+    <div class="mode-switcher" role="tablist" aria-label="المقارنة بين الوضع الأصلي والتصميم المقترح">
+      <button class="mode-btn active" data-mode="before">
         <span class="dot"></span>
-        التصميم المقترح (بعد التنظيم)
+        ترتيب الأوضة الأصلي
       </button>
-      <button class="mode-btn" data-mode="before">
+      <button class="mode-btn" data-mode="after">
         <span class="dot"></span>
-        الوضع الحالي (قبل)
+        ترتيب مقترح للتصوير
       </button>
     </div>
 
@@ -152,6 +152,23 @@
     </div>
     <h3 id="info-title"></h3>
     <p id="info-body"></p>
+  </div>
+
+  <!-- Interactive Drag & Rotate Furniture Bar -->
+  <div id="mover-dock" class="mover-dock">
+    <div class="mover-row">
+      <span style="font-size:0.75rem;color:var(--accent-amber);font-weight:700;">✋ حرّك بحرية:</span>
+      <button class="move-chip" data-pick="EggChair_Root">🥚 عش العصفور</button>
+      <button class="move-chip" data-pick="WhiteTree_Root">🌿 الشجرة</button>
+      <button class="move-chip" data-pick="SideTable_Alcove">🪑 الترابيزة</button>
+      <button class="move-chip" data-pick="RingLight_Root">💡 ستاند الرينج لايت</button>
+    </div>
+    <div id="mover-actions" class="mover-row" style="display:none;">
+      <button id="btn-rot-left" class="move-chip sub">⟲ لف شمال</button>
+      <button id="btn-rot-right" class="move-chip sub">⟳ لف يمين</button>
+      <button id="btn-deselect" class="move-chip sub">✓ تثبيت (إلغاء التحديد)</button>
+    </div>
+    <div id="mover-tip" class="mover-tip">اضغط على أي قطعة فوق أو المسها مباشرة في الغرفة لسحبها وتدويرها</div>
   </div>
 
   <!-- Navigation Hint -->

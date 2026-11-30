@@ -296,6 +296,13 @@ def prepare_base_gltf_mats():
 
 def build_all_4_styles_and_export():
     bpy.ops.wm.open_mainfile(filepath=BLEND_PATH)
+    # Remove any prior Style* groups if re-exporting from the same .blend
+    for sname in ("Style1_WoodSlats", "Style2_DarkPanels", "Style3_CyberRGB", "Style4_MinimalLight"):
+        old = bpy.data.objects.get(sname)
+        if old:
+            for ch in list(old.children_recursive):
+                bpy.data.objects.remove(ch, do_unlink=True)
+            bpy.data.objects.remove(old, do_unlink=True)
     prepare_base_gltf_mats()
     scene = bpy.context.scene
     col = scene.collection
@@ -420,6 +427,36 @@ def build_all_4_styles_and_export():
     for o in bpy.data.objects:
         if o.type == 'MESH' and any(m and m == oak_mat for m in o.data.materials):
             apply_box_uv(o, 2.0, 2.0, 2.0)
+
+    # Remove Standing Fan ("وشيل المروحه") and floating static cable sleeve so Side Table moves cleanly
+    for rem_name in ("StandingFan_Root", "Clean_CableSleeve"):
+        rem = bpy.data.objects.get(rem_name)
+        if rem:
+            for child in list(rem.children_recursive):
+                bpy.data.objects.remove(child, do_unlink=True)
+            bpy.data.objects.remove(rem, do_unlink=True)
+
+    # Set default GLB layout to match the user's original room arrangement:
+    # - عش العصفور (EggChair_Root) right next to the Desk!
+    # - الكنبة -> جنبها الشجرة (WhiteTree_Root) -> جنبها الترابيزة (SideTable_Alcove)!
+    # - ستاند الرينج لايت (RingLight_Root) next to the front-left of the Desk!
+    egg = bpy.data.objects.get("EggChair_Root")
+    if egg:
+        egg.location = (-1.40, 1.36, 0.0)
+        egg.rotation_euler = (0.0, 0.0, math.radians(42))  # opening faces (+X, +Z_three) diagonally into the room!
+
+    tree = bpy.data.objects.get("WhiteTree_Root")
+    if tree:
+        tree.location = (1.70, 1.24, 0.0)  # right beside Sofa_ArmWindow!
+
+    st = bpy.data.objects.get("SideTable_Alcove")
+    if st:
+        st.location = (1.56, 1.90, 0.0)  # right beside the White Tree in the back-right corner!
+
+    rl = bpy.data.objects.get("RingLight_Root")
+    if rl:
+        rl.location = (-1.26, -1.12, 0.0)
+        rl.rotation_euler = (0.0, 0.0, math.radians(54))
 
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
     bpy.ops.export_scene.gltf(
