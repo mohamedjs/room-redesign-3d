@@ -364,7 +364,7 @@ gltfLoader.load(
     updateModeVisibilities('before');
     modelLoaded = true;
 
-    setTimeout(() => document.getElementById('loading-overlay').classList.add('hidden'), 180);
+    setTimeout(() => document.getElementById('loading-screen').classList.add('hidden'), 180);
   },
   (xhr) => {
     if (xhr.total && loaderText) {
