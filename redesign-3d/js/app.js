@@ -119,10 +119,18 @@ scene.add(ringTarget);
 ringSpot.target = ringTarget;
 scene.add(ringSpot);
 
-// Subtle Column Bias LED Backlight behind Monitor
-const biasLight = new THREE.PointLight(0x4f78ff, 1.6, 2.3, 1.7);
-biasLight.position.set(-1.68, 1.08, 0.25);
+// Subtle Column Bias LED Backlight + Shelf & Gallery Accent Washes
+const biasLight = new THREE.PointLight(0x4f78ff, 1.6, 2.5, 1.6);
+biasLight.position.set(-1.66, 1.08, 0.25);
 scene.add(biasLight);
+
+const shelfWashLight = new THREE.PointLight(0xffb85c, 2.0, 2.4, 1.6);
+shelfWashLight.position.set(-1.62, 1.55, 0.25);
+scene.add(shelfWashLight);
+
+const galleryWashLight = new THREE.PointLight(0xffb45c, 2.2, 3.2, 1.5);
+galleryWashLight.position.set(-1.58, 2.25, -1.14);
+scene.add(galleryWashLight);
 
 // =========================================================================
 // 6. LOAD BLENDER GLB MODEL (DRACO-COMPRESSED)
@@ -140,12 +148,112 @@ const B = {};
 const B_MATS = {};
 const AFTER_STATE = {};
 const CUTAWAY_OBJS = [];
+const STYLE_GROUPS = {};
 let fovGroup = null;
 let modelLoaded = false;
 
 let currentMode = 'after';
 let activeCamPreset = 'overview';
+let activeStyleId = 1;
 let showHotspots = true;
+
+const STYLE_CONFIGS = {
+  1: {
+    rootName: 'Style1_WoodSlats',
+    wallTint: new THREE.Color(0xc4bbb2),
+    eggCol: new THREE.Color(0x1a56ff),
+    cornerCol: new THREE.Color(0x2840ff),
+    curtainCol: new THREE.Color(0x1f48ff),
+    biasCol: new THREE.Color(0x4f78ff),
+    biasInt: 1.6,
+    shelfCol: new THREE.Color(0xffb85c),
+    shelfInt: 2.0,
+    galCol: new THREE.Color(0xffb45c),
+    galInt: 2.2,
+    daylightOn: false,
+  },
+  2: {
+    rootName: 'Style2_DarkPanels',
+    wallTint: new THREE.Color(0xa6a09a),
+    eggCol: new THREE.Color(0x164dff),
+    cornerCol: new THREE.Color(0x2238ff),
+    curtainCol: new THREE.Color(0x1b3eff),
+    biasCol: new THREE.Color(0xffaa44),
+    biasInt: 2.0,
+    shelfCol: new THREE.Color(0xffae4a),
+    shelfInt: 2.2,
+    galCol: new THREE.Color(0xffb668),
+    galInt: 2.6,
+    daylightOn: false,
+  },
+  3: {
+    rootName: 'Style3_CyberRGB',
+    wallTint: new THREE.Color(0x7d7a88),
+    eggCol: new THREE.Color(0x00d8ff),
+    cornerCol: new THREE.Color(0x9b22ff),
+    curtainCol: new THREE.Color(0x6d1cff),
+    biasCol: new THREE.Color(0x00e1ff),
+    biasInt: 3.0,
+    shelfCol: new THREE.Color(0x00d8ff),
+    shelfInt: 2.4,
+    galCol: new THREE.Color(0xd938ff),
+    galInt: 2.8,
+    daylightOn: false,
+  },
+  4: {
+    rootName: 'Style4_MinimalLight',
+    wallTint: new THREE.Color(0xece8e2),
+    eggCol: new THREE.Color(0x4d7cff),
+    cornerCol: new THREE.Color(0x5a7dff),
+    curtainCol: new THREE.Color(0x88a8ff),
+    biasCol: new THREE.Color(0xffe6bd),
+    biasInt: 1.4,
+    shelfCol: new THREE.Color(0xffca7a),
+    shelfInt: 1.8,
+    galCol: new THREE.Color(0xfff1dc),
+    galInt: 2.4,
+    daylightOn: true,
+  },
+};
+
+function applyRoomStyle(styleId) {
+  activeStyleId = styleId;
+  const cfg = STYLE_CONFIGS[styleId];
+  if (!cfg) return;
+
+  Object.keys(STYLE_GROUPS).forEach((k) => {
+    STYLE_GROUPS[k].visible = Number(k) === styleId && currentMode === 'after';
+  });
+
+  document.querySelectorAll('.style-btn').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.style) === styleId);
+  });
+
+  if (B_MATS.Mat_WallPlaster) B_MATS.Mat_WallPlaster.color.copy(cfg.wallTint);
+  if (B_MATS.Mat_ColumnPlaster) B_MATS.Mat_ColumnPlaster.color.copy(cfg.wallTint);
+
+  eggBlueLight.color.copy(cfg.eggCol);
+  cornerBlueLight.color.copy(cfg.cornerCol);
+  curtainBlueWash.color.copy(cfg.curtainCol);
+  biasLight.color.copy(cfg.biasCol);
+  biasLight.intensity = cfg.biasInt;
+  shelfWashLight.color.copy(cfg.shelfCol);
+  shelfWashLight.intensity = cfg.shelfInt;
+  galleryWashLight.color.copy(cfg.galCol);
+  galleryWashLight.intensity = cfg.galInt;
+
+  if (B_MATS.Mat_EggChairBlueLED) {
+    if (styleId === 3) B_MATS.Mat_EggChairBlueLED.emissive.setRGB(0.0, 0.85, 1.0);
+    else B_MATS.Mat_EggChairBlueLED.emissive.setRGB(0.04, 0.28, 1.0);
+  }
+
+  const dayToggle = document.getElementById('toggle-daylight');
+  dayToggle.checked = cfg.daylightOn;
+  daylight.visible = cfg.daylightOn;
+  hemiLight.intensity = cfg.daylightOn ? 1.15 : 0.42;
+  ceilingKey.intensity = cfg.daylightOn ? 0.95 : 0.42;
+  scene.environmentIntensity = cfg.daylightOn ? 0.65 : 0.28;
+}
 
 function buildFovCone() {
   const g = new THREE.Group();
@@ -221,11 +329,31 @@ gltfLoader.load(
             m.emissive.setRGB(0.22, 0.38, 1.0);
             m.emissiveIntensity = 2.2;
           }
+          if (m.name === 'Mat_ShelfWarmLED') {
+            m.emissive.setRGB(1.0, 0.66, 0.22);
+            m.emissiveIntensity = 2.8;
+          }
+          if (m.name === 'Mat_CyberCyanLED') {
+            m.emissive.setRGB(0.0, 0.88, 1.0);
+            m.emissiveIntensity = 3.4;
+          }
+          if (m.name === 'Mat_CyberMagentaLED') {
+            m.emissive.setRGB(0.95, 0.12, 0.85);
+            m.emissiveIntensity = 3.4;
+          }
+          if (m.name === 'Mat_NeonStudioSign') {
+            m.emissiveIntensity = 1.85;
+          }
           if (['Mat_MonitorScreen', 'Mat_MacScreen', 'Mat_LaptopLeftScreen', 'Mat_PhoneRecScreen'].includes(m.name)) {
             m.emissiveIntensity = 1.05;
           }
         }
       }
+    });
+
+    [1, 2, 3, 4].forEach((id) => {
+      const g = model.getObjectByName(STYLE_CONFIGS[id].rootName);
+      if (g) STYLE_GROUPS[id] = g;
     });
 
     // Grab key Blender parent empties & toggleable redesigned pieces
@@ -257,8 +385,9 @@ gltfLoader.load(
       scene.add(fovGroup);
     }
 
-    // Apply cutaway wall state & initial After mode
+    // Apply cutaway wall state & initial After mode + Style 1
     setCutawayWalls(true);
+    applyRoomStyle(1);
     updateModeVisibilities('after');
     modelLoaded = true;
 
@@ -297,6 +426,11 @@ function updateModeVisibilities(mode) {
   const biasOn = isAfter && document.getElementById('toggle-bias').checked;
   if (B.Desk_BiasLED) B.Desk_BiasLED.visible = biasOn;
   biasLight.visible = biasOn;
+  shelfWashLight.visible = isAfter;
+  galleryWashLight.visible = isAfter;
+  Object.keys(STYLE_GROUPS).forEach((k) => {
+    STYLE_GROUPS[k].visible = isAfter && Number(k) === activeStyleId;
+  });
 }
 
 // Smooth per-frame morph between Blender's exact AFTER state and the original BEFORE room!
@@ -425,7 +559,7 @@ function transitionToCamera(presetName) {
     duration: 0.85,
   };
 
-  document.querySelectorAll('.cam-btn').forEach((btn) => {
+  document.querySelectorAll('.cam-btn:not(.style-btn)').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.cam === presetName);
   });
 
@@ -564,7 +698,7 @@ function openHotspot(id, focusCamera = false) {
     if (B.Phone_FilmingMount) B.Phone_FilmingMount.visible = true;
     setCutawayWalls(true);
     activeCamPreset = 'custom';
-    document.querySelectorAll('.cam-btn').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.cam-btn:not(.style-btn)').forEach((b) => b.classList.remove('active'));
     camAnim = {
       startPos: camera.position.clone(),
       endPos: hs.camPos.clone(),
@@ -617,8 +751,12 @@ document.querySelectorAll('.mode-btn').forEach((btn) => {
   });
 });
 
-document.querySelectorAll('.cam-btn').forEach((btn) => {
+document.querySelectorAll('.cam-btn:not(.style-btn)').forEach((btn) => {
   btn.addEventListener('click', () => transitionToCamera(btn.dataset.cam));
+});
+
+document.querySelectorAll('.style-btn').forEach((btn) => {
+  btn.addEventListener('click', () => applyRoomStyle(Number(btn.dataset.style)));
 });
 
 document.querySelectorAll('.vf-ratio-btn').forEach((btn) => {
