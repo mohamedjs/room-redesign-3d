@@ -243,6 +243,93 @@
       object-fit: cover;
     }
 
+    /* Room 2 Showcase Grid */
+    .room2-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .room2-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      background: #0b0e18;
+    }
+
+    .room2-card.portrait img {
+      object-fit: contain;
+      background: linear-gradient(180deg, #101423, #0a0d16);
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .tag {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(79, 124, 255, 0.16);
+      border: 1px solid rgba(79, 124, 255, 0.35);
+      color: #c5d4ff;
+    }
+
+    .tag.gold {
+      background: rgba(255, 188, 88, 0.14);
+      border-color: rgba(255, 188, 88, 0.4);
+      color: var(--gold);
+    }
+
+    .tag.green {
+      background: rgba(61, 220, 151, 0.14);
+      border-color: rgba(61, 220, 151, 0.4);
+      color: var(--green);
+    }
+
+    .verdict-box {
+      margin-top: 16px;
+      background: linear-gradient(135deg, rgba(79, 124, 255, 0.10), rgba(140, 98, 255, 0.08));
+      border: 1px solid rgba(96, 122, 255, 0.32);
+      border-radius: 16px;
+      padding: 18px 20px;
+    }
+
+    .verdict-box h3 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    .verdict-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      list-style: none;
+    }
+
+    .verdict-list li {
+      background: rgba(11, 14, 24, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .verdict-list li strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 4px;
+      font-size: 0.92rem;
+    }
+
     /* Plan Checklist */
     .plan-grid {
       display: grid;
@@ -324,11 +411,102 @@
         إضاءة الليد الأزرق حول كرسي المرجيحة (عش العصفور)، وتوزيع الإضاءة الدافئة والزرقاء لخلفية سينمائية.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="scene.html">🚶 تجول داخل الغرفة 3D (4 استايلات مختلفة!)</a>
-        <a class="btn btn-secondary" href="redesign-3d/">🧊 الموديل التفاعلي 3D (قبل / بعد + 4 استايلات)</a>
+        <a class="btn btn-primary" href="#room2">🛏️ الغرفة الثانية (أوضة السرير الدورين — 5 استايلات)</a>
+        <a class="btn btn-secondary" href="scene.html">🚶 الغرفة الأولى 3D (4 استايلات)</a>
+        <a class="btn btn-secondary" href="redesign-3d/">🧊 موديل الغرفة الأولى (قبل / بعد)</a>
         <a class="btn btn-ghost" href="https://drive.google.com/drive/folders/116grAqzvkY3JwSvmJFMq_8OfXit6MiR-" target="_blank" rel="noopener">📂 مجلد Google Drive</a>
       </div>
     </header>
+
+    <!-- Room 2: Bunk Bed Room Redesign -->
+    <section id="room2">
+      <div class="sec-head">
+        <h2>🛏️ الغرفة الثانية: أوضة السرير الدورين (5 استايلات وزوايا مختلفة)</h2>
+        <span>بنفس الدهان ونفس مكان السرير والدولاب · اضغط على أي صورة للتكبير</span>
+      </div>
+
+      <div class="room2-grid">
+        <article class="card still-card room2-card" data-full="media/room2/room2_style1_warm_wood_eggchair.jpg">
+          <img src="media/room2/room2_style1_warm_wood_eggchair.jpg" alt="الغرفة الثانية — استايل 1: خشب دافئ مع عش العصفور والشجرة" loading="lazy" />
+          <div class="card-body">
+            <div class="tag-row">
+              <span class="tag green">⭐ الأفضل للإضاءة والتوازن</span>
+              <span class="tag">مع عش العصفور</span>
+            </div>
+            <h3>استايل 1: خشب أرو دافئ + المكتب يمين الشباك + عش العصفور</h3>
+            <p>المكتب على الحيطة الخلفية يمين الشباك مع شرائح خشب WPC ورف عائم بليد دافئ، وعش العصفور بالليد الأزرق والشجرة البيضاء في الركن الشمال مع بروازين.</p>
+          </div>
+        </article>
+
+        <article class="card still-card room2-card" data-full="media/room2/room2_style2_moody_neon_studio.jpg">
+          <img src="media/room2/room2_style2_moody_neon_studio.jpg" alt="الغرفة الثانية — استايل 2: استوديو ليلي نيون أزرق وعنبري" loading="lazy" />
+          <div class="card-body">
+            <div class="tag-row">
+              <span class="tag gold">🎬 مود تصوير ليلي سينمائي</span>
+              <span class="tag">مع عش العصفور</span>
+            </div>
+            <h3>استايل 2: استوديو ليلي داكن + نيون STUDIO + Pegboard</h3>
+            <p>بانيل عزل صوت فحمي مضيء من الخلف، يافطة <code>&lt;/&gt; STUDIO</code>، رينج لايت بزاوية 45°، Pegboard للسماعات على الشمال، وتباين أزرق × ذهبي مع عش العصفور.</p>
+          </div>
+        </article>
+
+        <article class="card still-card room2-card" data-full="media/room2/room2_style3_spacious_minimal.jpg">
+          <img src="media/room2/room2_style3_spacious_minimal.jpg" alt="الغرفة الثانية — استايل 3: واسع مينيمال بدون عش العصفور" loading="lazy" />
+          <div class="card-body">
+            <div class="tag-row">
+              <span class="tag green">✨ أوسع حركة وتهوية</span>
+              <span class="tag">بدون عش العصفور</span>
+            </div>
+            <h3>استايل 3: مينيمال واسع ومفتوح (بدون عش العصفور)</h3>
+            <p>لو عايز الأوضة أوسع ومفتوحة تماماً: ستارة شيفون جنب الشباك + الشجرة البيضاء بإضاءة أرضية + ترابيزة القهوة وأباجورة أرضية + رفين خشب بالزرع.</p>
+          </div>
+        </article>
+
+        <article class="card still-card room2-card portrait" data-full="media/room2/room2_angle3_doorwall_desk.jpg">
+          <img src="media/room2/room2_angle3_doorwall_desk.jpg" alt="الغرفة الثانية — خيار الحيطة جنب الباب" loading="lazy" />
+          <div class="card-body">
+            <div class="tag-row">
+              <span class="tag gold">🎥 أفضل خلفية تصوير + يخفي الرطوبة</span>
+            </div>
+            <h3>زاوية الحيطة جنب الباب: المكتب بين سلم السرير وحلق الباب</h3>
+            <p>يغطي الرطوبة أسفل الحيطة بشرائح WPC مقاومة للرطوبة، والمفاتيح تفضل قريبة، ووقت التصوير الخلفية وراك تبقى الشباك وعش العصفور والشجرة مش السرير!</p>
+          </div>
+        </article>
+
+        <article class="card still-card room2-card" data-full="media/room2/room2_angle2_leftwall_desk.jpg">
+          <img src="media/room2/room2_angle2_leftwall_desk.jpg" alt="الغرفة الثانية — خيار الحيطة الشمال" loading="lazy" />
+          <div class="card-body">
+            <div class="tag-row">
+              <span class="tag">📐 أوسع حيطة ديكور (2.2 متر)</span>
+            </div>
+            <h3>زاوية الحيطة الشمال: المكتب في منتصف الحيطة الطويلة</h3>
+            <p>أوسع مساحة ديكور (تجاليد خشب + نيون + لوحات + Pegboard) وعش العصفور والشجرة عند الشباك — لكن عيبه إن السرير الدورين بيبقى في ضهرك مباشرة وقت التصوير.</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="verdict-box">
+        <h3>🧭 الخلاصة الهندسية: أفضل مكان للمكتب + هل «عش العصفور» ينفع جوه الأوضة؟</h3>
+        <ul class="verdict-list">
+          <li>
+            <strong>🥇 الخيار الأول (الحيطة الخلفية يمين الشباك):</strong>
+            عرضها ~165 سم يشيل المكتب (124 سم) مرتاح مع فيشة جاهزة، إضاءة طبيعية جانبية من الشباك بدون لمعة على الشاشة، وباب الدولاب يفتح براحته.
+          </li>
+          <li>
+            <strong>🥈 الخيار الثاني (الحيطة جنب الباب — مفاجأة قوية!):</strong>
+            عرضها ~155 سم بين سلم السرير وحلق الباب، يخفي قشرة الرطوبة تحت الدهان بشرائح WPC، والأهم إن خلفيتك في الكاميرا تبقى الأوضة كلها + عش العصفور والشجرة (مش السرير).
+          </li>
+          <li>
+            <strong>🥉 الخيار الثالث (الحيطة الشمال جنب فتحة الباب):</strong>
+            أوسع حيطة (~220 سم) وأشيك ديكور للعين، لكن ضهرك هيبقى قدام السرير الدورين مباشرة بمسافة ~1.3 متر.
+          </li>
+          <li>
+            <strong>🪑 حكم «عش العصفور» بالليد الأزرق:</strong>
+            آه ينفع يدخل الأوضة بعد شيل المنشر والمروحة والترابيزة والمكنسة — ومكانه المثالي على الحيطة الشمال أو ركن الشباك الشمال جنب الشجرة البيضاء. لو عايز حركة أوسع وممر فاضي اختار استايل 3 بدونه.
+          </li>
+        </ul>
+      </div>
+    </section>
 
     <!-- Cinematic Videos -->
     <section id="videos">
