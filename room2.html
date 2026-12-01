@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>الغرفة الثانية 3D التفاعلية — غيّر مكان المكتب والاستايل بحريتك</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --glass: rgba(11, 14, 24, 0.84);
+      --glass-strong: rgba(14, 18, 32, 0.95);
+      --border: rgba(255, 255, 255, 0.14);
+      --accent: #5d7bff;
+      --accent-purple: #8c62ff;
+      --accent-warm: #ffbc58;
+      --accent-green: #3ddc97;
+      --accent-rec: #ff4764;
+      --text: #f3f5fc;
+      --muted: #a6b0cf;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #070910; color: var(--text);
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      user-select: none; touch-action: none;
+    }
+
+    #viewport { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+    #viewport canvas { display: block; width: 100% !important; height: 100% !important; }
+
+    /* Loading Overlay */
+    #loading-overlay {
+      position: fixed; inset: 0; z-index: 60;
+      background: radial-gradient(circle at 50% 42%, #151b34 0%, #070910 75%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #loading-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .spinner {
+      width: 46px; height: 46px; border-radius: 50%;
+      border: 3px solid rgba(93, 123, 255, 0.22);
+      border-top-color: var(--accent); border-right-color: var(--accent-warm);
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #load-msg { font-size: 14px; font-weight: 700; color: var(--text); }
+
+    /* Top Control HUD */
+    .hud-top {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 30;
+      display: flex; flex-direction: column; gap: 7px;
+      pointer-events: none;
+    }
+    .hud-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 6px;
+    }
+    .bar-group {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+      background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 14px; padding: 4px 6px;
+      pointer-events: auto; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.40);
+    }
+    .bar-label {
+      font-size: 11px; font-weight: 800; color: var(--accent-warm);
+      padding: 0 6px; white-space: nowrap;
+    }
+    .chip {
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-family: inherit; font-size: 11.5px; font-weight: 700;
+      padding: 5px 10px; border-radius: 10px; cursor: pointer;
+      transition: all 0.18s ease; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 5px; text-decoration: none;
+    }
+    .chip:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .chip.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-purple));
+      color: #fff; box-shadow: 0 4px 14px rgba(93, 123, 255, 0.42);
+    }
+    .chip.active-gold {
+      background: linear-gradient(135deg, #f59e0b, #ffbc58);
+      color: #111; box-shadow: 0 4px 14px rgba(255, 188, 88, 0.40);
+    }
+    .chip.active-green {
+      background: rgba(61, 220, 151, 0.24);
+      border-color: rgba(61, 220, 151, 0.65);
+      color: #b7ffdf;
+    }
+    .chip.active-rec {
+      background: rgba(255, 71, 100, 0.28);
+      border-color: rgba(255, 71, 100, 0.72);
+      color: #ffd5dc;
+    }
+    .chip.pill-outline {
+      background: var(--glass); border-color: var(--border); color: var(--text);
+    }
+
+    /* Bottom Dock: Camera Presets + Arrange Dock */
+    .hud-bottom {
+      position: fixed; bottom: 12px; left: 12px; right: 12px; z-index: 30;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      pointer-events: none;
+    }
+
+    #arrange-dock {
+      background: var(--glass-strong); backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 188, 88, 0.55); border-radius: 16px;
+      padding: 8px 12px; display: none; flex-direction: column; align-items: center; gap: 6px;
+      max-width: calc(100vw - 24px); pointer-events: auto;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+    #arrange-dock.visible { display: flex; }
+    .arr-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+    .arr-tip { font-size: 11px; color: var(--accent-warm); font-weight: 700; }
+
+    /* Filming POV Overlay Frame */
+    #pov-frame {
+      position: fixed; inset: 0; pointer-events: none; z-index: 20;
+      display: none;
+    }
+    #pov-frame.visible { display: block; }
+    .pov-rec {
+      position: fixed; top: 108px; left: 50%; transform: translateX(-50%);
+      background: rgba(255, 71, 100, 0.85); color: #fff;
+      font-size: 12px; font-weight: 800; padding: 4px 14px; border-radius: 999px;
+      box-shadow: 0 0 18px rgba(255, 71, 100, 0.65);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed; top: 112px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      z-index: 50; background: var(--glass-strong);
+      border: 1px solid rgba(93, 123, 255, 0.55); color: #fff;
+      font-size: 12.5px; font-weight: 700; padding: 8px 16px; border-radius: 999px;
+      opacity: 0; pointer-events: none; transition: all 0.25s ease;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); text-align: center;
+      max-width: 90vw;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Mobile Walk D-Pad */
+    #walk-pad {
+      position: fixed; bottom: 72px; right: 14px; z-index: 32;
+      display: none; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px);
+      gap: 4px; pointer-events: auto;
+    }
+    #walk-pad.visible { display: grid; }
+    .dpad-btn {
+      background: var(--glass); border: 1px solid var(--border); color: #fff;
+      border-radius: 12px; font-size: 18px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(10px);
+    }
+    .dpad-btn:active { background: var(--accent); }
+
+    @media (max-width: 680px) {
+      .bar-label { display: none; }
+      .chip { font-size: 10.5px; padding: 4px 8px; }
+      .hud-top { top: 6px; left: 6px; right: 6px; gap: 5px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.168.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.168.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="load-msg">جاري تحميل الغرفة الثانية 3D (Blender GLB)...</div>
+  </div>
+
+  <!-- Top Controls: Desk Location + Style + Quick Toggles -->
+  <div class="hud-top">
+    <div class="hud-row">
+      <!-- Desk Placement Switcher (3 Walls) -->
+      <div class="bar-group">
+        <span class="bar-label">📍 مكان المكتب:</span>
+        <button class="chip active" data-place="back">1. يمين الشباك</button>
+        <button class="chip" data-place="door">2. جنب الباب ⭐</button>
+        <button class="chip" data-place="left">3. الحيطة الشمال</button>
+      </div>
+
+      <!-- Room Decor & Lighting Style Switcher (3 Styles) -->
+      <div class="bar-group">
+        <span class="bar-label">🎨 الاستايل:</span>
+        <button class="chip active" data-style="1">خشب دافئ</button>
+        <button class="chip" data-style="2">نيون ليلي</button>
+        <button class="chip" data-style="3">مينيمال واسع</button>
+      </div>
+    </div>
+
+    <div class="hud-row">
+      <!-- Quick Toggles -->
+      <div class="bar-group">
+        <button class="chip active-green" id="btn-egg">🪑 عش العصفور: موجود</button>
+        <button class="chip" id="btn-arrange">✋ حرّك الأثاث</button>
+        <button class="chip" id="btn-ring">💡 الرينج لايت: شغال</button>
+        <button class="chip" id="btn-day">🌙 مود ليلي</button>
+      </div>
+
+      <div class="bar-group">
+        <a class="chip pill-outline" href="index.html#room2">🏠 الصفحة الرئيسية</a>
+        <a class="chip pill-outline" href="scene.html">🔄 الغرفة الأولى 3D</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="pov-frame">
+    <div class="pov-rec">● REC — زاوية كاميرا التليفون فوق الشاشة (الخلفية الحقيقية وراك)</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- Optional Mobile Walk D-Pad -->
+  <div id="walk-pad">
+    <div></div><button class="dpad-btn" data-dir="fwd">▲</button><div></div>
+    <button class="dpad-btn" data-dir="left">◀</button><button class="dpad-btn" data-dir="stop">●</button><button class="dpad-btn" data-dir="right">▶</button>
+    <div></div><button class="dpad-btn" data-dir="back">▼</button><div></div>
+  </div>
+
+  <!-- Bottom Camera Angles & Free Arrange Dock -->
+  <div class="hud-bottom">
+    <div id="arrange-dock">
+      <div class="arr-tip">✋ اضغط واسحب أي قطعة على الأرضية لتغيير مكانها (أو اختارها ولفّها)</div>
+      <div class="arr-row">
+        <button class="chip active-gold" data-pick="EggChair_Root">🪑 عش العصفور</button>
+        <button class="chip" data-pick="WhiteTree_Root">🌿 الشجرة البيضاء</button>
+        <button class="chip" data-pick="SideTable_Root">☕ الترابيزة</button>
+        <button class="chip" data-pick="RingLight_Root">💡 الرينج لايت</button>
+      </div>
+      <div class="arr-row">
+        <button class="chip pill-outline" id="btn-rot-l">↺ لف شمال</button>
+        <button class="chip pill-outline" id="btn-rot-r">↻ لف يمين</button>
+        <button class="chip pill-outline" id="btn-reset-pos">↩ رجّع الأماكن</button>
+        <button class="chip active-rec" id="btn-close-arr">✓ إنهاء التحريك</button>
+      </div>
+    </div>
+
+    <div class="bar-group">
+      <span class="bar-label">🎥 الزاوية:</span>
+      <button class="chip active" data-cam="overview">من الباب</button>
+      <button class="chip" data-cam="pov">📱 تصوير الموبايل</button>
+      <button class="chip" data-cam="window">زاوية الشباك</button>
+      <button class="chip" data-cam="doorwall">الحيطة جنب الباب</button>
+      <button class="chip" data-cam="top">من فوق</button>
+      <button class="chip" id="btn-walk">🚶 وضع المشي</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    // =========================================================================
+    // 1. RENDERER, SCENE, CAMERA & CONTROLS
+    // =========================================================================
+    const container = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0e18);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.42;
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.05, 45);
+    camera.position.set(-0.45, 1.58, 1.55);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.set(0.05, 1.15, -0.70);
+    controls.maxDistance = 5.4;
+    controls.minDistance = 0.4;
+    controls.maxPolarAngle = Math.PI * 0.88;
+
+    // =========================================================================
+    // 2. REAL-TIME LIGHTING (DYNAMICALLY TRACKS DESK WALL, EGG CHAIR & RING LIGHT)
+    // =========================================================================
+    const hemiLight = new THREE.HemisphereLight(0xdce6ff, 0x26202c, 0.72);
+    scene.add(hemiLight);
+
+    const ceilingLight = new THREE.PointLight(0xfff6e8, 3.2, 8.5, 1.35);
+    ceilingLight.position.set(0.0, 2.72, -0.25);
+    ceilingLight.castShadow = true;
+    ceilingLight.shadow.mapSize.set(1024, 1024);
+    ceilingLight.shadow.bias = -0.0008;
+    scene.add(ceilingLight);
+
+    const windowDayLight = new THREE.DirectionalLight(0xfff9f0, 0.45);
+    windowDayLight.position.set(-0.90, 2.20, -2.50);
+    windowDayLight.target.position.set(0.20, 0.65, 0.40);
+    scene.add(windowDayLight, windowDayLight.target);
+
+    const eggBlueLight = new THREE.PointLight(0x1b5eff, 4.2, 4.8, 1.45);
+    scene.add(eggBlueLight);
+
+    const deskWarmWash = new THREE.PointLight(0xffb454, 2.6, 3.6, 1.55);
+    const deskAccentLight = new THREE.PointLight(0x28cfff, 0.0, 3.2, 1.6);
+    const screenGlow = new THREE.PointLight(0x7ab4ff, 0.85, 2.0, 1.7);
+    scene.add(deskWarmWash, deskAccentLight, screenGlow);
+
+    const ringSpot = new THREE.PointLight(0xfff6ea, 2.4, 4.2, 1.5);
+    scene.add(ringSpot);
+
+    // =========================================================================
+    // 3. STATE & PRESET DEFINITIONS (3 DESK WALLS × 3 STYLES)
+    // =========================================================================
+    // Three.js Y-up coords: Left X=-1.70, Right X=+1.70, Back Window Z=-1.95, Front Door Z=+1.95
+    const PLACEMENTS = {
+      back: {
+        label: '1. يمين الشباك — إضاءة طبيعية جانبية + توازن مثالي',
+        deskPos: new THREE.Vector3(0.26, 0, -1.95),
+        deskRotY: 0,
+        hideLeftArt: false,
+        movables: {
+          EggChair_Root:  { pos: new THREE.Vector3(-0.92, 0, -1.24), rotY: THREE.MathUtils.degToRad(-30) },
+          WhiteTree_Root: { pos: new THREE.Vector3(-1.42, 0, -0.72), rotY: 0 },
+          SideTable_Root: { pos: new THREE.Vector3(-1.38, 0,  0.08), rotY: 0 },
+          RingLight_Root: { pos: new THREE.Vector3(-0.44, 0, -1.18), rotY: THREE.MathUtils.degToRad(-38) },
+        },
+        camPos: new THREE.Vector3(-0.48, 1.56, 1.52),
+        camTarget: new THREE.Vector3(0.02, 1.15, -1.25),
+      },
+      door: {
+        label: '2. جنب الباب — أفضل خلفية تصوير + يخفي الرطوبة بالـ WPC',
+        deskPos: new THREE.Vector3(-0.06, 0, 1.95),
+        deskRotY: Math.PI,
+        hideLeftArt: false,
+        movables: {
+          EggChair_Root:  { pos: new THREE.Vector3(-0.88, 0, -1.26), rotY: THREE.MathUtils.degToRad(-26) },
+          WhiteTree_Root: { pos: new THREE.Vector3(-1.42, 0, -0.58), rotY: 0 },
+          SideTable_Root: { pos: new THREE.Vector3( 0.45, 0, -1.62), rotY: 0 },
+          RingLight_Root: { pos: new THREE.Vector3( 0.56, 0,  1.26), rotY: THREE.MathUtils.degToRad(142) },
+        },
+        camPos: new THREE.Vector3(-0.35, 1.54, -0.75),
+        camTarget: new THREE.Vector3(-0.06, 1.16, 1.75),
+      },
+      left: {
+        label: '3. الحيطة الشمال — أوسع مساحة ديكور (لكن السرير في الخلفية)',
+        deskPos: new THREE.Vector3(-1.70, 0, -0.18),
+        deskRotY: Math.PI / 2,
+        hideLeftArt: true,
+        movables: {
+          EggChair_Root:  { pos: new THREE.Vector3(-0.68, 0, -1.36), rotY: THREE.MathUtils.degToRad(-12) },
+          WhiteTree_Root: { pos: new THREE.Vector3(-1.26, 0, -1.42), rotY: 0 },
+          SideTable_Root: { pos: new THREE.Vector3( 0.35, 0, -1.64), rotY: 0 },
+          RingLight_Root: { pos: new THREE.Vector3(-0.98, 0,  0.54), rotY: THREE.MathUtils.degToRad(52) },
+        },
+        camPos: new THREE.Vector3(0.55, 1.56, 0.92),
+        camTarget: new THREE.Vector3(-1.55, 1.16, -0.25),
+      },
+    };
+
+    const STYLES = {
+      1: {
+        name: 'استايل 1: خشب أرو WPC دافئ + رف بإضاءة مخفية',
+        decorName: 'Decor_Style1_WarmWood',
+        isDay: false,
+        ceilingInt: 2.8,
+        hemiInt: 0.65,
+        dayInt: 0.35,
+        warmWashInt: 3.1,
+        accentInt: 0.0,
+        eggInt: 4.0,
+        exposure: 1.16,
+        bg: 0x0b0e18,
+      },
+      2: {
+        name: 'استايل 2: استوديو ليلي نيون + بانيل فحمي + أزرق × عنبري',
+        decorName: 'Decor_Style2_MoodyNeon',
+        isDay: false,
+        ceilingInt: 0.65,
+        hemiInt: 0.34,
+        dayInt: 0.12,
+        warmWashInt: 2.9,
+        accentInt: 3.0,
+        eggInt: 6.2,
+        exposure: 1.08,
+        bg: 0x060811,
+      },
+      3: {
+        name: 'استايل 3: مينيمال واسع ونهاري + رفين خشب وزرع',
+        decorName: 'Decor_Style3_MinimalShelves',
+        isDay: true,
+        ceilingInt: 4.0,
+        hemiInt: 1.15,
+        dayInt: 1.45,
+        warmWashInt: 2.1,
+        accentInt: 0.0,
+        eggInt: 2.6,
+        exposure: 1.24,
+        bg: 0x161b2a,
+      },
+    };
+
+    const MOVABLE_NAMES = ['EggChair_Root', 'WhiteTree_Root', 'SideTable_Root', 'RingLight_Root'];
+    const B = {};
+    const DECOR_GROUPS = {};
+    const B_MATS = {};
+
+    let activePlace = 'back';
+    let activeStyle = 1;
+    let eggVisible = true;
+    let ringLightOn = true;
+    let isDayMode = false;
+    let arrangeMode = false;
+    let walkMode = false;
+    let povActive = false;
+    let selectedMovable = 'EggChair_Root';
+    let userCustomizedMovables = false;
+
+    // Camera transition target
+    let camAnim = null;
+
+    // Toast helper
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
+    }
+
+    // =========================================================================
+    // 4. LOAD BLENDER DRACO GLB
+    // =========================================================================
+    const draco = new DRACOLoader();
+    draco.setDecoderPath('https://unpkg.com/three@0.168.0/examples/jsm/libs/draco/gltf/');
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(draco);
+
+    loader.load(
+      './models/room2_bunkbed_studio.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        scene.add(model);
+
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            const noCast = ['Room_Floor', 'Area_Rug', 'Ceiling', 'Wall_Back', 'Wall_Left', 'Wall_Right', 'Wall_Front_Right', 'Wall_Front_Header', 'Hallway_Floor'].includes(obj.name);
+            obj.castShadow = !noCast;
+            obj.receiveShadow = true;
+            const m = obj.material;
+            if (m) {
+              B_MATS[m.name] = m;
+              if (m.name === 'Mat_CheckeredFloor') { m.roughness = 0.24; m.metalness = 0.06; m.envMapIntensity = 1.2; }
+              if (m.name === 'Mat_EggChairBlueLED') { m.emissive.setRGB(0.06, 0.34, 1.0); m.emissiveIntensity = 3.8; }
+              if (m.name === 'Mat_ShelfWarmLED') { m.emissive.setRGB(1.0, 0.68, 0.24); m.emissiveIntensity = 3.2; }
+              if (m.name === 'Mat_CyanLED') { m.emissive.setRGB(0.05, 0.88, 1.0); m.emissiveIntensity = 3.6; }
+              if (m.name === 'Mat_RingLightLED') { m.emissive.setRGB(1.0, 0.96, 0.90); m.emissiveIntensity = 3.0; }
+              if (m.name === 'Mat_NeonStudioSign') { m.emissiveIntensity = 2.0; }
+              if (m.name === 'Mat_WindowBlueGlass') { m.roughness = 0.14; m.emissiveIntensity = 0.4; }
+            }
+          }
+        });
+
+        B.DeskSetup_Root = model.getObjectByName('DeskSetup_Root');
+        B.Phone_FilmingMount = model.getObjectByName('Phone_FilmingMount');
+        B.WallArt_LeftWall = model.getObjectByName('WallArt_LeftWall');
+
+        [1, 2, 3].forEach((id) => {
+          const g = model.getObjectByName(STYLES[id].decorName);
+          if (g) DECOR_GROUPS[id] = g;
+        });
+
+        MOVABLE_NAMES.forEach((n) => {
+          const o = model.getObjectByName(n);
+          if (!o) return;
+          B[n] = o;
+          // Invisible hit cylinder for super easy touch/mouse drag
+          const hb = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.42, 1.75, 12),
+            new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+          );
+          hb.position.y = 0.88;
+          o.add(hb);
+          o.traverse((c) => { if (c.isMesh) c.userData.movable = n; });
+        });
+
+        applyPlacement('back', false, false);
+        applyStyle(1, false);
+        setTimeout(() => document.getElementById('loading-overlay').classList.add('hidden'), 180);
+      },
+      (xhr) => {
+        if (xhr.total) {
+          const pct = Math.min(100, Math.round((xhr.loaded / xhr.total) * 100));
+          document.getElementById('load-msg').textContent = `جاري تحميل الغرفة الثانية 3D... ${pct}%`;
+        }
+      },
+      (err) => {
+        console.error(err);
+        document.getElementById('load-msg').textContent = 'تعذر تحميل الموديل room2_bunkbed_studio.glb';
+      }
+    );
+
+    // =========================================================================
+    // 5. SWITCHING LOGIC (WALL PLACEMENT + STYLE + EGG CHAIR + LIGHTS + CAMERAS)
+    // =========================================================================
+    function syncDynamicLights() {
+      if (B.DeskSetup_Root) {
+        B.DeskSetup_Root.updateMatrixWorld(true);
+        const wPos = new THREE.Vector3(0, 1.62, 0.28);
+        B.DeskSetup_Root.localToWorld(wPos);
+        deskWarmWash.position.copy(wPos);
+
+        const aPos = new THREE.Vector3(-0.35, 1.92, 0.24);
+        B.DeskSetup_Root.localToWorld(aPos);
+        deskAccentLight.position.copy(aPos);
+
+        const sPos = new THREE.Vector3(0.04, 1.12, 0.45);
+        B.DeskSetup_Root.localToWorld(sPos);
+        screenGlow.position.copy(sPos);
+      }
+      if (B.EggChair_Root) {
+        eggBlueLight.position.set(B.EggChair_Root.position.x, 1.18, B.EggChair_Root.position.z);
+        eggBlueLight.visible = eggVisible;
+      }
+      if (B.RingLight_Root) {
+        ringSpot.position.set(B.RingLight_Root.position.x, 1.66, B.RingLight_Root.position.z);
+      }
+    }
+
+    function applyLightingState() {
+      const st = STYLES[activeStyle];
+      const dayBoost = isDayMode ? 1.55 : 1.0;
+      ceilingLight.intensity = isDayMode ? Math.max(st.ceilingInt, 3.6) : st.ceilingInt;
+      hemiLight.intensity = isDayMode ? Math.max(st.hemiInt, 1.15) : st.hemiInt;
+      windowDayLight.intensity = isDayMode ? 1.55 : st.dayInt;
+      deskWarmWash.intensity = st.warmWashInt;
+      deskAccentLight.intensity = st.accentInt;
+      eggBlueLight.intensity = eggVisible ? (isDayMode ? st.eggInt * 0.65 : st.eggInt) : 0;
+      ringSpot.intensity = ringLightOn ? 2.6 : 0.0;
+      if (B_MATS.Mat_RingLightLED) B_MATS.Mat_RingLightLED.emissiveIntensity = ringLightOn ? 3.2 : 0.05;
+      renderer.toneMappingExposure = isDayMode ? 1.24 : st.exposure;
+      scene.background.setHex(isDayMode ? 0x182032 : st.bg);
+
+      const dayBtn = document.getElementById('btn-day');
+      dayBtn.textContent = isDayMode ? '☀️ مود نهاري' : '🌙 مود ليلي';
+      dayBtn.classList.toggle('active-gold', isDayMode);
+
+      const ringBtn = document.getElementById('btn-ring');
+      ringBtn.textContent = ringLightOn ? '💡 الرينج لايت: شغال' : '💡 الرينج لايت: مقفول';
+      ringBtn.classList.toggle('active-green', ringLightOn);
+    }
+
+    function animateCameraTo(pos, target, duration = 620) {
+      camAnim = {
+        startTime: performance.now(),
+        duration,
+        fromPos: camera.position.clone(),
+        fromTarget: controls.target.clone(),
+        toPos: pos.clone(),
+        toTarget: target.clone(),
+      };
+    }
+
+    function applyPlacement(placeKey, moveCamera = true, notify = true) {
+      activePlace = placeKey;
+      const cfg = PLACEMENTS[placeKey];
+      if (!cfg || !B.DeskSetup_Root) return;
+
+      B.DeskSetup_Root.position.copy(cfg.deskPos);
+      B.DeskSetup_Root.rotation.set(0, cfg.deskRotY, 0);
+
+      if (B.WallArt_LeftWall) B.WallArt_LeftWall.visible = !cfg.hideLeftArt;
+
+      if (!userCustomizedMovables) {
+        MOVABLE_NAMES.forEach((n) => {
+          if (B[n] && cfg.movables[n]) {
+            B[n].position.copy(cfg.movables[n].pos);
+            B[n].rotation.set(0, cfg.movables[n].rotY, 0);
+          }
+        });
+      }
+
+      document.querySelectorAll('[data-place]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.place === placeKey);
+      });
+
+      syncDynamicLights();
+
+      if (povActive) {
+        goToCameraPreset('pov', false);
+      } else if (moveCamera) {
+        animateCameraTo(cfg.camPos, cfg.camTarget);
+      }
+      if (notify) showToast(cfg.label);
+    }
+
+    function applyStyle(styleId, notify = true) {
+      activeStyle = styleId;
+      const st = STYLES[styleId];
+      if (!st) return;
+
+      [1, 2, 3].forEach((id) => {
+        if (DECOR_GROUPS[id]) DECOR_GROUPS[id].visible = (id === styleId);
+      });
+      document.querySelectorAll('[data-style]').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.style) === styleId);
+      });
+
+      isDayMode = st.isDay;
+      applyLightingState();
+      if (notify) showToast(st.name);
+    }
+
+    function toggleEggChair() {
+      eggVisible = !eggVisible;
+      if (B.EggChair_Root) B.EggChair_Root.visible = eggVisible;
+      const btn = document.getElementById('btn-egg');
+      btn.textContent = eggVisible ? '🪑 عش العصفور: موجود' : '🪑 عش العصفور: مخفي';
+      btn.classList.toggle('active-green', eggVisible);
+      syncDynamicLights();
+      applyLightingState();
+      showToast(eggVisible ? 'تم إظهار عش العصفور بالليد الأزرق' : 'تم إخفاء عش العصفور (مساحة أوسع)');
+    }
+
+    function goToCameraPreset(preset, notify = true) {
+      povActive = (preset === 'pov');
+      document.getElementById('pov-frame').classList.toggle('visible', povActive);
+      document.querySelectorAll('[data-cam]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.cam === preset);
+      });
+
+      if (preset === 'overview') {
+        animateCameraTo(new THREE.Vector3(-0.62, 1.56, 1.62), new THREE.Vector3(0.08, 1.12, -1.10));
+      } else if (preset === 'window') {
+        animateCameraTo(new THREE.Vector3(-1.10, 1.52, 0.72), new THREE.Vector3(0.25, 1.15, -1.75));
+      } else if (preset === 'doorwall') {
+        animateCameraTo(new THREE.Vector3(-0.25, 1.54, -0.78), new THREE.Vector3(-0.08, 1.14, 1.85));
+      } else if (preset === 'top') {
+        animateCameraTo(new THREE.Vector3(0.0, 4.65, 0.55), new THREE.Vector3(0.0, 0.25, 0.0));
+      } else if (preset === 'pov' && B.DeskSetup_Root && B.Phone_FilmingMount) {
+        // Position camera AT the smartphone lens above the monitor looking back toward the room!
+        B.DeskSetup_Root.updateMatrixWorld(true);
+        const lensPos = new THREE.Vector3();
+        B.Phone_FilmingMount.getWorldPosition(lensPos);
+        const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(B.DeskSetup_Root.quaternion).normalize();
+        const camPos = lensPos.clone().addScaledVector(fwd, 0.14);
+        const camTgt = lensPos.clone().addScaledVector(fwd, 2.20).add(new THREE.Vector3(0, -0.16, 0));
+        animateCameraTo(camPos, camTgt, 550);
+        if (notify) showToast('📱 هذه الخلفية الحقيقية اللي هتظهر وراك في الفيديو من مكان المكتب الحالي!');
+      }
+    }
+
+    // =========================================================================
+    // 6. FREE ARRANGE MODE (DRAG & ROTATE EGG CHAIR, TREE, TABLE, RING LIGHT)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const dragOffset = new THREE.Vector3();
+    let isDraggingObj = false;
+
+    function setArrangeMode(active) {
+      arrangeMode = active;
+      if (active && povActive) goToCameraPreset('overview', false);
+      document.getElementById('btn-arrange').classList.toggle('active-gold', active);
+      document.getElementById('arrange-dock').classList.toggle('visible', active);
+      if (active) showToast('اسحب عش العصفور أو الشجرة أو الترابيزة أو الرينج لايت لأي مكان في الأوضة!');
+    }
+
+    function selectMovable(name) {
+      selectedMovable = name;
+      document.querySelectorAll('#arrange-dock [data-pick]').forEach((b) => {
+        b.classList.toggle('active-gold', b.dataset.pick === name);
+      });
+    }
+
+    function updatePointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (!arrangeMode) return;
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const targets = MOVABLE_NAMES.map((n) => B[n]).filter((o) => o && o.visible);
+      const hits = raycaster.intersectObjects(targets, true);
+      if (hits.length > 0) {
+        const name = hits[0].object.userData.movable;
+        if (name && B[name]) {
+          selectMovable(name);
+          const hitPt = new THREE.Vector3();
+          raycaster.ray.intersectPlane(floorPlane, hitPt);
+          dragOffset.copy(B[name].position).sub(hitPt);
+          isDraggingObj = true;
+          userCustomizedMovables = true;
+          controls.enabled = false;
+          renderer.domElement.setPointerCapture(e.pointerId);
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (!isDraggingObj || !B[selectedMovable]) return;
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const hitPt = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(floorPlane, hitPt)) {
+        const nx = THREE.MathUtils.clamp(hitPt.x + dragOffset.x, -1.42, 0.56);
+        const nz = THREE.MathUtils.clamp(hitPt.z + dragOffset.z, -1.62, 1.56);
+        B[selectedMovable].position.set(nx, 0, nz);
+        syncDynamicLights();
+      }
+    });
+
+    const endDrag = () => {
+      if (!isDraggingObj) return;
+      isDraggingObj = false;
+      controls.enabled = true;
+    };
+    renderer.domElement.addEventListener('pointerup', endDrag);
+    renderer.domElement.addEventListener('pointercancel', endDrag);
+
+    // =========================================================================
+    // 7. WALK MODE (WASD + MOBILE D-PAD)
+    // =========================================================================
+    const keys = { fwd: false, back: false, left: false, right: false };
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') keys.fwd = true;
+      if (k === 's' || e.key === 'ArrowDown') keys.back = true;
+      if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+      if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+      if (k === '1') applyPlacement('back');
+      if (k === '2') applyPlacement('door');
+      if (k === '3') applyPlacement('left');
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || e.key === 'ArrowUp') keys.fwd = false;
+      if (k === 's' || e.key === 'ArrowDown') keys.back = false;
+      if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+      if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+    });
+
+    document.querySelectorAll('.dpad-btn').forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const setD = (val) => {
+        if (dir === 'stop') Object.keys(keys).forEach((k) => (keys[k] = false));
+        else keys[dir] = val;
+      };
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); setD(true); });
+      btn.addEventListener('pointerup', () => setD(false));
+      btn.addEventListener('pointerleave', () => setD(false));
+      btn.addEventListener('pointercancel', () => setD(false));
+    });
+
+    // =========================================================================
+    // 8. UI EVENT BINDINGS
+    // =========================================================================
+    document.querySelectorAll('[data-place]').forEach((b) => {
+      b.addEventListener('click', () => {
+        userCustomizedMovables = false;
+        applyPlacement(b.dataset.place, true, true);
+      });
+    });
+    document.querySelectorAll('[data-style]').forEach((b) => {
+      b.addEventListener('click', () => applyStyle(Number(b.dataset.style), true));
+    });
+    document.querySelectorAll('[data-cam]').forEach((b) => {
+      b.addEventListener('click', () => goToCameraPreset(b.dataset.cam, true));
+    });
+    document.querySelectorAll('#arrange-dock [data-pick]').forEach((b) => {
+      b.addEventListener('click', () => selectMovable(b.dataset.pick));
+    });
+
+    document.getElementById('btn-egg').addEventListener('click', toggleEggChair);
+    document.getElementById('btn-arrange').addEventListener('click', () => setArrangeMode(!arrangeMode));
+    document.getElementById('btn-close-arr').addEventListener('click', () => setArrangeMode(false));
+    document.getElementById('btn-ring').addEventListener('click', () => {
+      ringLightOn = !ringLightOn;
+      applyLightingState();
+    });
+    document.getElementById('btn-day').addEventListener('click', () => {
+      isDayMode = !isDayMode;
+      applyLightingState();
+    });
+    document.getElementById('btn-rot-l').addEventListener('click', () => {
+      if (B[selectedMovable]) { B[selectedMovable].rotation.y += Math.PI / 8; userCustomizedMovables = true; }
+    });
+    document.getElementById('btn-rot-r').addEventListener('click', () => {
+      if (B[selectedMovable]) { B[selectedMovable].rotation.y -= Math.PI / 8; userCustomizedMovables = true; }
+    });
+    document.getElementById('btn-reset-pos').addEventListener('click', () => {
+      userCustomizedMovables = false;
+      applyPlacement(activePlace, false, false);
+      showToast('تم إرجاع كل قطعة لمكانها الأساسي');
+    });
+    document.getElementById('btn-walk').addEventListener('click', () => {
+      walkMode = !walkMode;
+      document.getElementById('btn-walk').classList.toggle('active-green', walkMode);
+      document.getElementById('walk-pad').classList.toggle('visible', walkMode);
+      if (walkMode) showToast('استخدم الأسهم أو أزرار الحركة للتجول داخل الغرفة');
+    });
+
+    // =========================================================================
+    // 9. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const moveVec = new THREE.Vector3();
+    const fwdVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Smooth camera transition
+      if (camAnim) {
+        const t = Math.min(1, (performance.now() - camAnim.startTime) / camAnim.duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, ease);
+        controls.target.lerpVectors(camAnim.fromTarget, camAnim.toTarget, ease);
+        if (t >= 1) camAnim = null;
+      }
+
+      // WASD / D-Pad Walk Movement (keeps camera + target gliding smoothly inside room)
+      if (keys.fwd || keys.back || keys.left || keys.right) {
+        camAnim = null;
+        camera.getWorldDirection(fwdVec);
+        fwdVec.y = 0;
+        fwdVec.normalize();
+        rightVec.crossVectors(fwdVec, camera.up).normalize();
+        moveVec.set(0, 0, 0);
+        if (keys.fwd) moveVec.add(fwdVec);
+        if (keys.back) moveVec.sub(fwdVec);
+        if (keys.right) moveVec.add(rightVec);
+        if (keys.left) moveVec.sub(rightVec);
+        if (moveVec.lengthSq() > 0) {
+          moveVec.normalize().multiplyScalar(1.85 * dt);
+          const nextX = THREE.MathUtils.clamp(camera.position.x + moveVec.x, -1.48, 0.62);
+          const nextZ = THREE.MathUtils.clamp(camera.position.z + moveVec.z, -1.68, 1.72);
+          const dx = nextX - camera.position.x;
+          const dz = nextZ - camera.position.z;
+          camera.position.x += dx;
+          camera.position.z += dz;
+          controls.target.x += dx;
+          controls.target.z += dz;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
